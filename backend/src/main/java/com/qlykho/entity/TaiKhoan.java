@@ -26,6 +26,9 @@ public class TaiKhoan {
     @Column(name = "MatKhau", nullable = false, length = 255)
     private String matKhau;
 
+    @Column(name = "CanDoiMatKhau")
+    private Boolean canDoiMatKhau = false;
+
     @Column(name = "TrangThai", nullable = false, length = 20)
     private String trangThai;
 
@@ -44,6 +47,8 @@ public class TaiKhoan {
     public void setTenDangNhap(String tenDangNhap) { this.tenDangNhap = tenDangNhap; }
     public String getMatKhau() { return matKhau; }
     public void setMatKhau(String matKhau) { this.matKhau = matKhau; }
+    public boolean isCanDoiMatKhau() { return Boolean.TRUE.equals(canDoiMatKhau); }
+    public void setCanDoiMatKhau(boolean canDoiMatKhau) { this.canDoiMatKhau = canDoiMatKhau; }
     public String getTrangThai() { return trangThai; }
     public void setTrangThai(String trangThai) { this.trangThai = trangThai; }
     public Integer getMaVaiTro() { return maVaiTro; }

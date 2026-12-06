@@ -4,7 +4,7 @@ import com.qlykho.dto.ThongKeResponse;
 import com.qlykho.dto.ThongKeBaoCaoResponse;
 import com.qlykho.dto.ThongKeBieuDoResponse;
 import com.qlykho.entity.HangHoa;
-import com.qlykho.repository.ChiTietPhieuNhapRepository;
+import com.qlykho.repository.DongNhapKhoRepository;
 import com.qlykho.repository.ChiTietPhieuXuatRepository;
 import com.qlykho.repository.HangHoaRepository;
 import com.qlykho.repository.DanhMucRepository;
@@ -27,7 +27,7 @@ public class ThongKeService {
     private static final ZoneId VIETNAM_TIME_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final String PENDING_STATUS = "Chờ duyệt";
 
-    private final ChiTietPhieuNhapRepository chiTietPhieuNhapRepository;
+    private final DongNhapKhoRepository dongNhapKhoRepository;
     private final ChiTietPhieuXuatRepository chiTietPhieuXuatRepository;
     private final PhieuNhapRepository phieuNhapRepository;
     private final PhieuXuatRepository phieuXuatRepository;
@@ -35,14 +35,14 @@ public class ThongKeService {
     private final DanhMucRepository danhMucRepository;
 
     public ThongKeService(
-            ChiTietPhieuNhapRepository chiTietPhieuNhapRepository,
+            DongNhapKhoRepository dongNhapKhoRepository,
             ChiTietPhieuXuatRepository chiTietPhieuXuatRepository,
             PhieuNhapRepository phieuNhapRepository,
             PhieuXuatRepository phieuXuatRepository,
             HangHoaRepository hangHoaRepository,
             DanhMucRepository danhMucRepository
     ) {
-        this.chiTietPhieuNhapRepository = chiTietPhieuNhapRepository;
+        this.dongNhapKhoRepository = dongNhapKhoRepository;
         this.chiTietPhieuXuatRepository = chiTietPhieuXuatRepository;
         this.phieuNhapRepository = phieuNhapRepository;
         this.phieuXuatRepository = phieuXuatRepository;
@@ -58,9 +58,9 @@ public class ThongKeService {
         return new ThongKeResponse(
                 today,
                 currentMonth.toString(),
-                zeroIfNull(chiTietPhieuNhapRepository.sumQuantityByDate(today)),
+                zeroIfNull(dongNhapKhoRepository.sumQuantityByDate(today)),
                 zeroIfNull(chiTietPhieuXuatRepository.sumQuantityByDate(today)),
-                zeroIfNull(chiTietPhieuNhapRepository.sumQuantityByDateRange(firstDayOfMonth, today)),
+                zeroIfNull(dongNhapKhoRepository.sumQuantityByDateRange(firstDayOfMonth, today)),
                 zeroIfNull(chiTietPhieuXuatRepository.sumQuantityByDateRange(firstDayOfMonth, today)),
                 phieuNhapRepository.countByTrangThaiIgnoreCase(PENDING_STATUS)
                         + phieuXuatRepository.countByTrangThaiIgnoreCase(PENDING_STATUS)
@@ -72,15 +72,15 @@ public class ThongKeService {
         LocalDate start = tuNgay == null ? end : tuNgay;
         if (start.isAfter(end)) throw new IllegalArgumentException("Từ ngày không được sau đến ngày.");
 
-        Map<Integer, Long> inboundByProduct = sumByProduct(chiTietPhieuNhapRepository.sumQuantityByProductAndDateRange(start, end));
-        Map<Integer, Long> outboundByProduct = sumByProduct(chiTietPhieuXuatRepository.sumQuantityByProductAndDateRange(start, end));
-        Map<Integer, HangHoa> products = new HashMap<>();
+        Map<String, Long> inboundByProduct = sumByProduct(dongNhapKhoRepository.sumQuantityByProductAndDateRange(start, end));
+        Map<String, Long> outboundByProduct = sumByProduct(chiTietPhieuXuatRepository.sumQuantityByProductAndDateRange(start, end));
+        Map<String, HangHoa> products = new HashMap<>();
         hangHoaRepository.findAll().forEach(product -> products.put(product.getMaHH(), product));
 
         Map<Integer, long[]> categoryTotals = new LinkedHashMap<>();
         long inbound = 0;
         long outbound = 0;
-        for (Integer productId : union(inboundByProduct, outboundByProduct)) {
+        for (String productId : union(inboundByProduct, outboundByProduct)) {
             HangHoa product = products.get(productId);
             if (product == null || (maDM != null && !maDM.equals(product.getMaDM()))) continue;
             long in = inboundByProduct.getOrDefault(productId, 0L);
@@ -116,13 +116,13 @@ public class ThongKeService {
             default -> { mode = "7-ngay"; start = end.minusDays(6); }
         }
         LocalDate queryStart = start;
-        Map<LocalDate, Long> inbound = sumByDate(chiTietPhieuNhapRepository.sumQuantityByEachDate(queryStart, end));
+        Map<LocalDate, Long> inbound = sumByDate(dongNhapKhoRepository.sumQuantityByEachDate(queryStart, end));
         Map<LocalDate, Long> outbound = sumByDate(chiTietPhieuXuatRepository.sumQuantityByEachDate(queryStart, end));
         List<ThongKeBieuDoResponse.MocThongKe> points = new ArrayList<>();
         DateTimeFormatter monthFormatter = DateTimeFormatter.ofPattern("MM/yy");
         long stock = zeroIfNull(hangHoaRepository.findAll().stream().map(HangHoa::getSoLuongTon).filter(java.util.Objects::nonNull).mapToLong(Integer::longValue).sum());
-        stock -= zeroIfNull(chiTietPhieuNhapRepository.sumQuantityBeforeDate(start));
-        stock += zeroIfNull(chiTietPhieuXuatRepository.sumQuantityBeforeDate(start));
+        stock -= zeroIfNull(dongNhapKhoRepository.sumQuantityFromDate(start));
+        stock += zeroIfNull(chiTietPhieuXuatRepository.sumQuantityFromDate(start));
         for (LocalDate date = start; !date.isAfter(end); date = mode.equals("12-thang") ? date.plusMonths(1).withDayOfMonth(1) : date.plusDays(1)) {
             LocalDate pointDate = mode.equals("12-thang") ? date.withDayOfMonth(1) : date;
             LocalDate periodEnd = mode.equals("12-thang") ? pointDate.withDayOfMonth(1).plusMonths(1).minusDays(1) : pointDate;
@@ -135,9 +135,9 @@ public class ThongKeService {
         return new ThongKeBieuDoResponse(mode, points);
     }
 
-    private Map<Integer, Long> sumByProduct(List<Object[]> rows) {
-        Map<Integer, Long> result = new HashMap<>();
-        rows.forEach(row -> result.put((Integer) row[0], ((Number) row[1]).longValue()));
+    private Map<String, Long> sumByProduct(List<Object[]> rows) {
+        Map<String, Long> result = new HashMap<>();
+        rows.forEach(row -> result.put((String) row[0], ((Number) row[1]).longValue()));
         return result;
     }
 
@@ -147,8 +147,8 @@ public class ThongKeService {
         return result;
     }
 
-    private java.util.Set<Integer> union(Map<Integer, Long> first, Map<Integer, Long> second) {
-        java.util.Set<Integer> result = new java.util.HashSet<>(first.keySet());
+    private java.util.Set<String> union(Map<String, Long> first, Map<String, Long> second) {
+        java.util.Set<String> result = new java.util.HashSet<>(first.keySet());
         result.addAll(second.keySet());
         return result;
     }

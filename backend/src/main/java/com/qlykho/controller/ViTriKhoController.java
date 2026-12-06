@@ -26,6 +26,9 @@ public class ViTriKhoController {
     @GetMapping
     public List<ViTriKho> layDanhSachViTri() { return viTriKhoService.layDanhSachViTri(); }
 
+    @GetMapping("/ton-lo")
+    public List<com.qlykho.entity.TonLo> tonLo() { return viTriKhoService.tonLo(); }
+
     @PostMapping("/day-ke")
     public List<ViTriKho> taoDayKe(@RequestBody Map<String, String> request) {
         return viTriKhoService.taoDayKe(request.get("maKe"));
@@ -37,7 +40,7 @@ public class ViTriKhoController {
     }
 
     @PatchMapping("/hang-hoa/{maHH}")
-    public HangHoa chuyenViTri(@PathVariable Integer maHH, @RequestBody ChuyenViTriRequest request) {
-        return viTriKhoService.chuyenViTri(maHH, request.maViTriCode());
+    public HangHoa chuyenViTri(@PathVariable String maHH, @RequestBody ChuyenViTriRequest request) {
+        return viTriKhoService.chuyenViTri(maHH, request.maViTriCode(), request.tuViTri());
     }
 }

@@ -13,24 +13,25 @@ public interface ChiTietPhieuXuatRepository extends JpaRepository<ChiTietPhieuXu
     List<ChiTietPhieuXuat> findById_MaPX(Integer maPX);
 
     @Query("select sum(detail.soLuongXuat) from ChiTietPhieuXuat detail, PhieuXuat document " +
-            "where detail.id.maPX = document.maPX and document.ngayXuat = :date")
+            "where detail.id.maPX = document.maPX and document.trangThai = 'Đã duyệt' and document.ngayXuat = :date")
     Long sumQuantityByDate(@Param("date") LocalDate date);
 
     @Query("select sum(detail.soLuongXuat) from ChiTietPhieuXuat detail, PhieuXuat document " +
-            "where detail.id.maPX = document.maPX and document.ngayXuat between :startDate and :endDate")
+            "where detail.id.maPX = document.maPX and document.trangThai = 'Đã duyệt' and document.ngayXuat between :startDate and :endDate")
     Long sumQuantityByDateRange(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 
     @Query("select detail.id.maHH, sum(detail.soLuongXuat) from ChiTietPhieuXuat detail, PhieuXuat document " +
-            "where detail.id.maPX = document.maPX and document.ngayXuat between :startDate and :endDate " +
+            "where detail.id.maPX = document.maPX and document.trangThai = 'Đã duyệt' and document.ngayXuat between :startDate and :endDate " +
             "group by detail.id.maHH")
     List<Object[]> sumQuantityByProductAndDateRange(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 
     @Query("select document.ngayXuat, sum(detail.soLuongXuat) from ChiTietPhieuXuat detail, PhieuXuat document " +
-            "where detail.id.maPX = document.maPX and document.ngayXuat between :startDate and :endDate " +
+            "where detail.id.maPX = document.maPX and document.trangThai = 'Đã duyệt' and document.ngayXuat between :startDate and :endDate " +
             "group by document.ngayXuat")
     List<Object[]> sumQuantityByEachDate(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 
     @Query("select sum(detail.soLuongXuat) from ChiTietPhieuXuat detail, PhieuXuat document " +
-            "where detail.id.maPX = document.maPX and document.ngayXuat < :beforeDate")
-    Long sumQuantityBeforeDate(@Param("beforeDate") LocalDate beforeDate);
+            "where detail.id.maPX = document.maPX and document.trangThai = 'Đã duyệt' and document.ngayXuat >= :beforeDate")
+    Long sumQuantityFromDate(@Param("beforeDate") LocalDate beforeDate);
+    boolean existsById_MaHH(String maHH);
 }

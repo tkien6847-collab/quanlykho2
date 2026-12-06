@@ -3,7 +3,7 @@ package com.qlykho.dto;
 import java.math.BigDecimal;
 
 public record ChiTietPhieuXuatRequest(
-        Integer maHH,
+        String maHH,
         Integer soLuongXuat,
         BigDecimal donGiaXuat
 ) {

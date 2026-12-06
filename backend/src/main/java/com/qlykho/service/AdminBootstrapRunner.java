@@ -74,13 +74,7 @@ public class AdminBootstrapRunner implements ApplicationRunner {
         }
         if (taiKhoanRepository.existsByTenDangNhap(username)) return;
 
-        VaiTro role = vaiTroRepository.findByTenVaiTro("Quản trị viên")
-                .orElseGet(() -> {
-                    VaiTro newRole = new VaiTro();
-                    newRole.setTenVaiTro("Quản trị viên");
-                    newRole.setMoTa("Quản trị hệ thống");
-                    return vaiTroRepository.save(newRole);
-                });
+        VaiTro role = vaiTroRepository.findOrCreate("Quản trị viên", "Quản trị hệ thống");
 
         NhanVien employee = new NhanVien();
         employee.setHoTen(hoTen.strip());

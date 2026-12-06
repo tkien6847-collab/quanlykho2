@@ -1,4 +1,4 @@
 package com.qlykho.dto;
 
-public record TaoTaiKhoanNhanVienRequest(String tenDangNhap, String matKhau, String hoTen, Integer maNV) {
+public record TaoTaiKhoanNhanVienRequest(String hoTen, String tenDangNhap, String email, String soDienThoai, Integer maNV) {
 }

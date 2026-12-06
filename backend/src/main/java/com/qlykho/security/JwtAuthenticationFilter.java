@@ -56,13 +56,32 @@ private String secretKey;
                 String username = jwtService.extractUsername(token);
                 taiKhoanRepository.findByTenDangNhap(username)
                         .filter(TaiKhoan::dangHoatDong)
+                        .filter(account -> {
+                            String path = request.getServletPath();
+                            if (account.isCanDoiMatKhau()
+                                    && !"/api/auth/me".equals(path)
+                                    && !"/api/auth/me/password".equals(path)) {
+                                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                                response.setCharacterEncoding("UTF-8");
+                                response.setContentType("application/json");
+                                try {
+                                    response.getWriter().write("{\"message\":\"Vui lòng đổi mật khẩu trước khi tiếp tục.\"}");
+                                } catch (IOException exception) {
+                                    throw new java.io.UncheckedIOException(exception);
+                                }
+                                return false;
+                            }
+                            return true;
+                        })
                         .flatMap(account -> vaiTroRepository.findById(account.getMaVaiTro())
+                                .filter(role -> AccountRole.fromName(role.getTenVaiTro()) != AccountRole.UNKNOWN)
                                 .map(role -> new UsernamePasswordAuthenticationToken(
                                         username,
                                         null,
                                         java.util.List.of(new SimpleGrantedAuthority("ROLE_" + AccountRole.fromName(role.getTenVaiTro()).name()))
                                 )))
                         .ifPresent(SecurityContextHolder.getContext()::setAuthentication);
+                if (response.isCommitted() || response.getStatus() == HttpServletResponse.SC_FORBIDDEN) return;
             }
         }
         filterChain.doFilter(request, response);

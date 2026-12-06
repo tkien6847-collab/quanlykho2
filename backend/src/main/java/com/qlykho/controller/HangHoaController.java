@@ -3,6 +3,7 @@ package com.qlykho.controller;
 import com.qlykho.entity.HangHoa;
 import com.qlykho.service.HangHoaService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,7 +13,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -43,18 +46,32 @@ public class HangHoaController {
         return hangHoaService.timHangHoaTheoDanhMuc(maDM);
     }
 
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<HangHoa> themHangHoa(@RequestBody HangHoa hangHoa) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(hangHoaService.themHangHoa(hangHoa));
+        return ResponseEntity.status(HttpStatus.CREATED).body(hangHoaService.themHangHoa(hangHoa, null));
     }
 
-    @PutMapping("/{maHH}")
-    public HangHoa capNhatHangHoa(@PathVariable Integer maHH, @RequestBody HangHoa hangHoa) {
-        return hangHoaService.capNhatHangHoa(maHH, hangHoa);
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<HangHoa> themHangHoaVoiAnh(@RequestPart HangHoa hangHoa,
+            @RequestPart(required = false) MultipartFile anh) {
+        hangHoa.setHinhAnh(null);
+        return ResponseEntity.status(HttpStatus.CREATED).body(hangHoaService.themHangHoa(hangHoa, anh));
+    }
+
+    @PutMapping(value = "/{maHH}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public HangHoa capNhatHangHoa(@PathVariable String maHH, @RequestBody HangHoa hangHoa) {
+        return hangHoaService.capNhatHangHoa(maHH, hangHoa, null, false);
+    }
+
+    @PutMapping(value = "/{maHH}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public HangHoa capNhatHangHoaVoiAnh(@PathVariable String maHH, @RequestPart HangHoa hangHoa,
+            @RequestPart(required = false) MultipartFile anh, @RequestParam(defaultValue = "false") boolean xoaAnh) {
+        hangHoa.setHinhAnh(null);
+        return hangHoaService.capNhatHangHoa(maHH, hangHoa, anh, !xoaAnh);
     }
 
     @DeleteMapping("/{maHH}")
-    public ResponseEntity<Void> xoaHangHoa(@PathVariable Integer maHH) {
+    public ResponseEntity<Void> xoaHangHoa(@PathVariable String maHH) {
         hangHoaService.xoaHangHoa(maHH);
         return ResponseEntity.noContent().build();
     }

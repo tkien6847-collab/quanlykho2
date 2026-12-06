@@ -4,6 +4,7 @@ public record TaiKhoanIdentityResponse(
         String tenDangNhap,
         Integer maVaiTro,
         String tenVaiTro,
-        Integer maNV
+        Integer maNV,
+        boolean canDoiMatKhau
 ) {
 }

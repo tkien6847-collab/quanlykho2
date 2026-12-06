@@ -16,6 +16,10 @@ public interface TaiKhoanRepository extends JpaRepository<TaiKhoan, Integer> {
     Optional<TaiKhoan> findByTenDangNhap(String tenDangNhap);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select account from TaiKhoan account where account.tenDangNhap = :tenDangNhap")
+    Optional<TaiKhoan> findByTenDangNhapForUpdate(@Param("tenDangNhap") String tenDangNhap);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select account from TaiKhoan account where account.maNV = :maNV")
     Optional<TaiKhoan> findByMaNVForUpdate(@Param("maNV") Integer maNV);
 

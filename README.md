@@ -1,4 +1,4 @@
-﻿# Quản lý kho
+# Quản lý kho
 
 Ứng dụng web quản lý kho gồm giao diện React/TypeScript và REST API Spring Boot. Hệ thống hỗ trợ đăng nhập theo vai trò, quản lý hàng hóa và danh mục, lập và duyệt phiếu nhập/xuất, quản lý đối tác/nhân viên/tài khoản và xem báo cáo tồn kho.
 
@@ -52,7 +52,7 @@ Trong terminal PowerShell:
 Copy-Item backend/.env.example backend/.env
 ```
 
-Spring Boot không tự đọc file `.env`; hãy đặt các biến trong môi trường chạy hoặc cấu hình Environment Variables trong IDE. Các biến chính:
+Backend đọc `backend/.env` khi khởi động từ thư mục gốc dự án hoặc thư mục `backend`. Bạn cũng có thể đặt biến môi trường trong IDE hoặc trên máy chủ.
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
@@ -63,6 +63,11 @@ Spring Boot không tự đọc file `.env`; hãy đặt các biến trong môi t
 | `FRONTEND_URL` | `http://localhost:5173` | Đích chuyển hướng từ backend `/`. |
 | `FRONTEND_ORIGIN` | `http://localhost:5173` | Origin được phép gọi API qua CORS. |
 | `APP_BOOTSTRAP_ADMIN_*` | Xem `backend/.env.example` | Thông tin quản trị khởi tạo nếu chưa có tài khoản. |
+| `cloudinary.cloud-name` | Trống | Cloud name của môi trường Cloudinary lưu ảnh hàng hóa. |
+| `cloudinary.api-key` | Trống | API key của môi trường đó. |
+| `cloudinary.api-secret` | Trống | API secret dùng để backend ký yêu cầu upload và xóa ảnh. |
+
+Để bật upload, điền trực tiếp ba thuộc tính `cloudinary.cloud-name`, `cloudinary.api-key`, `cloudinary.api-secret` trong `backend/src/main/resources/application.properties` và khởi động lại backend. Khi thêm hoặc sửa hàng hóa, chọn ảnh JPG, PNG hoặc GIF tối đa 5 MB rồi bấm lưu. Ảnh được lưu trên Cloudinary, còn MySQL lưu URL HTTPS và public ID. Có thể tạo hàng hóa không có ảnh khi cấu hình Cloudinary còn trống. [Hướng dẫn lấy thông tin Cloudinary](https://cloudinary.com/documentation/how_to_integrate_cloudinary#find_your_api_credentials)
 
 `backend/src/main/resources/application.properties` cấu hình Hibernate `ddl-auto=update`, vì vậy schema được đồng bộ khi ứng dụng khởi động. Kiểm tra và sao lưu database trước khi dùng dữ liệu thật.
 
@@ -77,7 +82,9 @@ cd backend
 mvn spring-boot:run
 ```
 
-API mặc định chạy tại `http://localhost:8080`. Nếu database không ở cấu hình mặc định, hãy sửa biến tương ứng. Ứng dụng tạo tài khoản bootstrap theo `APP_BOOTSTRAP_ADMIN_*` khi khởi động nếu tài khoản đó chưa tồn tại; hãy đổi thông tin mặc định trước khi triển khai.
+API mặc định chạy tại `http://localhost:8081`. Ứng dụng tạo tài khoản bootstrap theo `APP_BOOTSTRAP_ADMIN_*` khi khởi động nếu tài khoản đó chưa tồn tại.
+
+Trong lúc phát triển, giữ lệnh `mvn spring-boot:run` chạy liên tục. Spring Boot DevTools tự khởi động lại ứng dụng khi bạn lưu `application.properties` hoặc khi các file Java đã được biên dịch lại. Nếu IDE chưa tự biên dịch khi lưu, chạy `mvn compile` ở terminal khác sau khi sửa Java. Thay đổi `pom.xml` cần chạy lại lệnh backend một lần để Maven nạp dependency mới. Bản JAR đóng gói không bật DevTools.
 
 ## Cấu hình và chạy frontend
 
@@ -112,9 +119,19 @@ Giao diện lấy vai trò từ danh tính trả về bởi backend; token JWT �
 
 - **Nhân viên:** tra cứu và quản lý hàng hóa theo quyền API, lập phiếu nhập/xuất, xem tồn kho.
 - **Quản lý:** quản lý nhân viên, tạo tài khoản nhân viên, quản lý đối tác, hàng hóa, duyệt phiếu và xem báo cáo.
-- **Quản trị viên:** quản lý tài khoản, xem báo cáo và duyệt phiếu nhập theo phân quyền hiện tại.
+- **Quản trị viên:** quản lý tài khoản, xem báo cáo và theo dõi nhật ký thao tác.
 
-Phiếu nhập/xuất mới có trạng thái chờ duyệt. Số liệu tồn kho và báo cáo được tính từ dữ liệu chi tiết phiếu đã lưu theo nghiệp vụ ở backend.
+Nhân viên lập phiếu nhập tạm hoặc phiếu xuất ở trạng thái đang lấy hàng, sau đó gửi duyệt. Phiếu xuất cần ghi số lượng thực lấy theo lô và vị trí. Hệ thống cập nhật tồn kho và báo cáo khi duyệt phiếu.
+
+## Kiểm thử tích hợp
+
+Khởi động backend với `DB_URL` trỏ tới database MySQL riêng cho kiểm thử. Các bài test tạo tài khoản, hàng hóa và phiếu kho trong database này. Khai báo `WMS_TEST_URL` (ví dụ `http://127.0.0.1:8081`), `WMS_TEST_ADMIN` và `WMS_TEST_PASSWORD` theo instance đó, rồi chạy ở thư mục gốc với Node.js 22 trở lên.
+
+```powershell
+node --test --test-concurrency=1 backend/src/test/integration/*.test.mjs
+```
+
+Mặc định bài test ảnh kiểm tra trường hợp bỏ trống ba biến Cloudinary. Để kiểm tra upload thành công, thay ảnh và dọn ảnh cũ, khởi động lại backend với các tham số `--cloudinary.cloud-name=wms-test`, `--cloudinary.api-key=test-key`, `--cloudinary.api-secret=test-secret` và tham số `--cloudinary.upload-prefix=http://127.0.0.1:18326`. Đặt `WMS_TEST_CLOUDINARY_PORT=18326` trong terminal chạy test. Bài test tự mở máy chủ Cloudinary giả lập trên cổng đó.
 
 ## API và Postman
 

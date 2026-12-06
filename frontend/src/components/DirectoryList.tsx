@@ -22,10 +22,12 @@ export interface DirectoryConfig<T extends object> {
   endpoint: string;
   getId: (item: T) => number;
   getName: (item: T) => string;
-  columns: { key: keyof T; label: string }[];
+  columns: { key: keyof T; label: string; render?: (item: T) => React.ReactNode }[];
   fields: DirectoryField[] | ((items: T[], values: FormValues) => DirectoryField[]);
   createEndpoint?: string;
   createTitle?: string;
+  createNotice?: string;
+  showStatusFilter?: boolean;
   getStatus: (item: T) => ActivityStatus | null;
 }
 
@@ -35,6 +37,7 @@ export default function DirectoryList<T extends object>({ config }: { config: Di
   const { noun, endpoint, getId, getName, columns, getStatus } = config;
   const [items, setItems] = useState<T[]>([]);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -64,7 +67,10 @@ export default function DirectoryList<T extends object>({ config }: { config: Di
   }, [endpoint, getId, noun]);
 
   const term = normalizeSearch(search);
-  const filtered = items.filter((item) => normalizeSearch(getName(item)).includes(term));
+  const filtered = items.filter((item) =>
+    normalizeSearch(getName(item)).includes(term)
+      && (!statusFilter || getStatus(item) === statusFilter),
+  );
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const firstRow = (currentPage - 1) * pageSize;
@@ -105,7 +111,7 @@ export default function DirectoryList<T extends object>({ config }: { config: Di
         .sort((left, right) => getId(right) - getId(left)));
       setSearch("");
       setPage(Math.floor(items.filter((item) => getId(item) > updatedId).length / pageSize) + 1);
-      setNotice(`Đã ${formTitle.toLocaleLowerCase("vi")}.`);
+      setNotice(config.createNotice ?? `Đã ${formTitle.toLocaleLowerCase("vi")}.`);
       setError("");
       setValues({});
       dialogRef.current?.close();
@@ -155,6 +161,21 @@ export default function DirectoryList<T extends object>({ config }: { config: Di
               }}
             />
           </label>
+          {config.showStatusFilter && (
+            <select
+              className="account-filter-select"
+              aria-label={`Lọc ${noun} theo trạng thái`}
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="Hoạt động">Hoạt động</option>
+              <option value="Ngừng hoạt động">Ngừng hoạt động</option>
+            </select>
+          )}
           <button type="button" className="button button-primary" disabled={loading} onClick={showForm}>
             + {formTitle}
           </button>
@@ -182,7 +203,7 @@ export default function DirectoryList<T extends object>({ config }: { config: Di
                   return (
                     <tr key={getId(item)}>
                       <td>{firstRow + index + 1}</td>
-                      {columns.map(({ key }) => <td key={String(key)}>{String(item[key] ?? "")}</td>)}
+                      {columns.map(({ key, render }) => <td key={String(key)}>{render ? render(item) : String(item[key] ?? "")}</td>)}
                       <td>
                         {status
                           ? <span className={active ? "status-active" : "status-inactive"}>{status}</span>

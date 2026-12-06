@@ -10,21 +10,21 @@ public class ChiTietPhieuXuatId implements Serializable {
     @Column(name = "MaPX")
     private Integer maPX;
 
-    @Column(name = "MaHH")
-    private Integer maHH;
+    @Column(name = "MaHH", columnDefinition = "varchar(128) character set utf8mb4 collate utf8mb4_bin")
+    private String maHH;
 
     public ChiTietPhieuXuatId() {
     }
 
-    public ChiTietPhieuXuatId(Integer maPX, Integer maHH) {
+    public ChiTietPhieuXuatId(Integer maPX, String maHH) {
         this.maPX = maPX;
         this.maHH = maHH;
     }
 
     public Integer getMaPX() { return maPX; }
     public void setMaPX(Integer maPX) { this.maPX = maPX; }
-    public Integer getMaHH() { return maHH; }
-    public void setMaHH(Integer maHH) { this.maHH = maHH; }
+    public String getMaHH() { return maHH; }
+    public void setMaHH(String maHH) { this.maHH = maHH; }
 
     @Override
     public boolean equals(Object object) {

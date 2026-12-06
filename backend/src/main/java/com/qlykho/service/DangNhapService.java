@@ -2,6 +2,7 @@ package com.qlykho.service;
 
 import com.qlykho.dto.DangNhapRequest;
 import com.qlykho.dto.DangNhapResponse;
+import com.qlykho.dto.DoiMatKhauRequest;
 import com.qlykho.dto.TaiKhoanIdentityResponse;
 import com.qlykho.entity.TaiKhoan;
 import com.qlykho.entity.VaiTro;
@@ -10,6 +11,7 @@ import com.qlykho.repository.VaiTroRepository;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DangNhapService {
@@ -50,7 +52,8 @@ public class DangNhapService {
                 taiKhoan.getTenDangNhap(),
                 vaiTro.getMaVaiTro(),
                 vaiTro.getTenVaiTro(),
-                taiKhoan.getMaNV()
+                taiKhoan.getMaNV(),
+                taiKhoan.isCanDoiMatKhau()
         );
     }
 
@@ -66,8 +69,34 @@ public class DangNhapService {
                 account.getTenDangNhap(),
                 role.getMaVaiTro(),
                 role.getTenVaiTro(),
-                account.getMaNV()
+                account.getMaNV(),
+                account.isCanDoiMatKhau()
         );
+    }
+
+    @Transactional
+    public TaiKhoanIdentityResponse doiMatKhau(String username, DoiMatKhauRequest request) {
+        if (request == null || request.matKhauMoi() == null || request.xacNhanMatKhau() == null
+                || request.matKhauMoi().length() < 8) {
+            throw new IllegalArgumentException("Mật khẩu mới phải có ít nhất 8 ký tự.");
+        }
+        if (!request.matKhauMoi().equals(request.xacNhanMatKhau())) {
+            throw new IllegalArgumentException("Hai lần nhập mật khẩu không khớp.");
+        }
+        TaiKhoan account = taiKhoanRepository.findByTenDangNhapForUpdate(username)
+                .orElseThrow(() -> new BadCredentialsException("Tài khoản không còn tồn tại."));
+        if (!account.dangHoatDong()) {
+            throw new BadCredentialsException("Tài khoản hiện không hoạt động.");
+        }
+        if (!account.isCanDoiMatKhau()) {
+            throw new IllegalArgumentException("Tài khoản này không cần đổi mật khẩu lần đầu.");
+        }
+        if (passwordEncoder.matches(request.matKhauMoi(), account.getMatKhau())) {
+            throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu được cấp.");
+        }
+        account.setMatKhau(passwordEncoder.encode(request.matKhauMoi()));
+        account.setCanDoiMatKhau(false);
+        return layDanhTinh(username);
     }
 
 }

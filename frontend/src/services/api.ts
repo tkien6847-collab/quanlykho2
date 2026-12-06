@@ -16,7 +16,7 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
       headers: {
-        ...(init?.body ? { "Content-Type": "application/json" } : {}),
+        ...(init?.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...init?.headers,
       },

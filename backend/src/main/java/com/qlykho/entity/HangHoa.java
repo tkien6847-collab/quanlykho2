@@ -1,9 +1,8 @@
 package com.qlykho.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
@@ -13,9 +12,8 @@ import java.math.BigDecimal;
 @Table(name = "HANGHOA")
 public class HangHoa {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "MaHH")
-    private Integer maHH;
+    @Column(name = "MaHH", columnDefinition = "varchar(128) character set utf8mb4 collate utf8mb4_bin")
+    private String maHH;
 
     @Column(name = "TenHH", nullable = false, length = 100)
     private String tenHH;
@@ -35,6 +33,10 @@ public class HangHoa {
     @Column(name = "HinhAnh", length = 255)
     private String hinhAnh;
 
+    @JsonIgnore
+    @Column(name = "CloudinaryPublicId")
+    private String cloudinaryPublicId;
+
     @Column(name = "TrangThai", nullable = false, length = 20)
     private String trangThai;
 
@@ -47,8 +49,8 @@ public class HangHoa {
     public HangHoa() {
     }
 
-    public Integer getMaHH() { return maHH; }
-    public void setMaHH(Integer maHH) { this.maHH = maHH; }
+    public String getMaHH() { return maHH; }
+    public void setMaHH(String maHH) { this.maHH = maHH; }
     public String getTenHH() { return tenHH; }
     public void setTenHH(String tenHH) { this.tenHH = tenHH; }
     public String getDonViTinh() { return donViTinh; }
@@ -61,6 +63,8 @@ public class HangHoa {
     public void setViTriKe(String viTriKe) { this.viTriKe = viTriKe; }
     public String getHinhAnh() { return hinhAnh; }
     public void setHinhAnh(String hinhAnh) { this.hinhAnh = hinhAnh; }
+    public String getCloudinaryPublicId() { return cloudinaryPublicId; }
+    public void setCloudinaryPublicId(String cloudinaryPublicId) { this.cloudinaryPublicId = cloudinaryPublicId; }
     public String getTrangThai() { return trangThai; }
     public void setTrangThai(String trangThai) { this.trangThai = trangThai; }
     public Integer getMaDM() { return maDM; }

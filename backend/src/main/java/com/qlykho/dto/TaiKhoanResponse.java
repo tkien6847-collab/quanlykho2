@@ -7,6 +7,8 @@ public record TaiKhoanResponse(
         Integer maVaiTro,
         Integer maNV,
         String hoTen,
-        String tenVaiTro
+        String tenVaiTro,
+        String email,
+        String soDienThoai
 ) {
 }

@@ -2,6 +2,7 @@ package com.qlykho.controller;
 
 import com.qlykho.dto.DangNhapRequest;
 import com.qlykho.dto.DangNhapResponse;
+import com.qlykho.dto.DoiMatKhauRequest;
 import com.qlykho.dto.TaiKhoanIdentityResponse;
 import com.qlykho.dto.ThongTinCaNhan;
 import com.qlykho.service.DangNhapService;
@@ -33,6 +34,11 @@ public class DangNhapController {
     @GetMapping("/me")
     public TaiKhoanIdentityResponse danhTinh(Authentication authentication) {
         return dangNhapService.layDanhTinh(authentication.getName());
+    }
+
+    @PutMapping("/me/password")
+    public TaiKhoanIdentityResponse doiMatKhau(Authentication authentication, @RequestBody DoiMatKhauRequest request) {
+        return dangNhapService.doiMatKhau(authentication.getName(), request);
     }
 
     @GetMapping("/me/profile")

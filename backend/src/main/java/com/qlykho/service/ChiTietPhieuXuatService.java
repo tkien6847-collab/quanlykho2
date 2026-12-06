@@ -13,10 +13,13 @@ public class ChiTietPhieuXuatService {
     private final PhieuXuatRepository phieuXuatRepository;
     private final ChiTietPhieuXuatRepository chiTietPhieuXuatRepository;
 
+    private final SoKho stock;
+
     public ChiTietPhieuXuatService(
             PhieuXuatRepository phieuXuatRepository,
-            ChiTietPhieuXuatRepository chiTietPhieuXuatRepository
+            ChiTietPhieuXuatRepository chiTietPhieuXuatRepository, SoKho stock
     ) {
+        this.stock = stock;
         this.phieuXuatRepository = phieuXuatRepository;
         this.chiTietPhieuXuatRepository = chiTietPhieuXuatRepository;
     }
@@ -26,7 +29,8 @@ public class ChiTietPhieuXuatService {
         return phieuXuatRepository.findById(maPX)
                 .map(phieuXuat -> new PhieuXuatChiTietResponse(
                         phieuXuat,
-                        chiTietPhieuXuatRepository.findById_MaPX(maPX)
+                        chiTietPhieuXuatRepository.findById_MaPX(maPX),
+                        stock.pickList(maPX)
                 ))
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy phiếu xuất."));
     }

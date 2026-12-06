@@ -6,6 +6,9 @@ import com.qlykho.dto.TaiKhoanResponse;
 import com.qlykho.dto.TaoTaiKhoanQuanLyRequest;
 import com.qlykho.dto.TaoTaiKhoanNhanVienRequest;
 import com.qlykho.service.TaiKhoanService;
+import com.qlykho.entity.VaiTro;
+import com.qlykho.security.AccountRole;
+import com.qlykho.repository.VaiTroRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -25,8 +28,18 @@ import java.util.List;
 public class TaiKhoanController {
     private final TaiKhoanService taiKhoanService;
 
-    public TaiKhoanController(TaiKhoanService taiKhoanService) {
+    private final VaiTroRepository roles;
+
+    public TaiKhoanController(TaiKhoanService taiKhoanService, VaiTroRepository roles) {
+        this.roles = roles;
         this.taiKhoanService = taiKhoanService;
+    }
+
+    @GetMapping("/vai-tro")
+    public List<VaiTro> vaiTro() {
+        return roles.findAll().stream()
+                .filter(role -> AccountRole.fromName(role.getTenVaiTro()) != AccountRole.UNKNOWN)
+                .toList();
     }
 
     @GetMapping

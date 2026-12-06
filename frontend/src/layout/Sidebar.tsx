@@ -12,9 +12,8 @@ const navigationByRole: Record<Role, NavigationItem[]> = {
   admin: [
     { id: "dashboard", label: "Tổng quan", icon: "▦", group: "TỔNG QUAN" },
     { id: "accounts", label: "Quản lý tài khoản", icon: "♙", group: "QUẢN TRỊ" },
-    { id: "categories", label: "Quản lý danh mục", icon: "▤", group: "QUẢN TRỊ" },
     { id: "reports", label: "Thống kê & báo cáo", icon: "▤", group: "QUẢN TRỊ" },
-    { id: "manage-inout", label: "Quản lý nhập xuất", icon: "⇅", group: "QUẢN TRỊ" },
+    { id: "audit-logs", label: "Nhật ký thao tác", icon: "◷", group: "QUẢN TRỊ" },
   ],
   manager: [
     { id: "dashboard", label: "Tổng quan", icon: "▦", group: "TỔNG QUAN" },
@@ -31,6 +30,7 @@ const navigationByRole: Record<Role, NavigationItem[]> = {
     { id: "outbound", label: "Lập phiếu xuất kho", icon: "↑", group: "NGHIỆP VỤ" },
     { id: "inbound", label: "Lập phiếu nhập kho", icon: "↓", group: "NGHIỆP VỤ" },
     { id: "inventory", label: "Quản lý hàng hóa", icon: "▣", group: "NGHIỆP VỤ" },
+    { id: "storage", label: "Vị trí lưu trữ", icon: "▤", group: "NGHIỆP VỤ" },
   ],
 };
 

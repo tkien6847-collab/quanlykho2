@@ -9,6 +9,11 @@ public record TaoPhieuXuatRequest(
         Integer maNV,
         Integer maKH,
         String trangThai,
+        String loai,
+        Integer maNCC,
+        String khoDoiUng,
+        String nguoiNhanHang,
+        String diaChiGiao,
         List<ChiTietPhieuXuatRequest> chiTiet
 ) {
 }

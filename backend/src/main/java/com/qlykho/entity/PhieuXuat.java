@@ -29,11 +29,53 @@ public class PhieuXuat {
     @Column(name = "MaNV", nullable = false)
     private Integer maNV;
 
-    @Column(name = "MaKH", nullable = false)
+    @Column(name = "MaKH")
     private Integer maKH;
 
     @Column(name = "TrangThai", nullable = false, length = 20)
     private String trangThai;
+
+    @Column(length = 30)
+    private String loai;
+
+    @Column
+    private Integer maNCC;
+
+    @Column(length = 100)
+    private String khoDoiUng;
+
+    @Column(length = 200)
+    private String lyDoTra;
+
+    @Column(length = 50)
+    private String nguoiDuyet;
+
+    @Column
+    private java.time.LocalDateTime lucDuyet;
+
+    public String getLoai() { return loai; }
+    public void setLoai(String loai) { this.loai = loai; }
+    public Integer getMaNCC() { return maNCC; }
+    public void setMaNCC(Integer maNCC) { this.maNCC = maNCC; }
+    public String getKhoDoiUng() { return khoDoiUng; }
+    public void setKhoDoiUng(String khoDoiUng) { this.khoDoiUng = khoDoiUng; }
+    public String getLyDoTra() { return lyDoTra; }
+    public void setLyDoTra(String lyDoTra) { this.lyDoTra = lyDoTra; }
+    public String getNguoiDuyet() { return nguoiDuyet; }
+    public void setNguoiDuyet(String nguoiDuyet) { this.nguoiDuyet = nguoiDuyet; }
+    public java.time.LocalDateTime getLucDuyet() { return lucDuyet; }
+    public void setLucDuyet(java.time.LocalDateTime lucDuyet) { this.lucDuyet = lucDuyet; }
+
+    @Column(length = 100)
+    private String nguoiNhanHang;
+
+    @Column(length = 200)
+    private String diaChiGiao;
+
+    public String getNguoiNhanHang() { return nguoiNhanHang; }
+    public void setNguoiNhanHang(String nguoiNhanHang) { this.nguoiNhanHang = nguoiNhanHang; }
+    public String getDiaChiGiao() { return diaChiGiao; }
+    public void setDiaChiGiao(String diaChiGiao) { this.diaChiGiao = diaChiGiao; }
 
     public PhieuXuat() {
     }

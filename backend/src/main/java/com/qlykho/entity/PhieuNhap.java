@@ -29,11 +29,42 @@ public class PhieuNhap {
     @Column(name = "MaNV", nullable = false)
     private Integer maNV;
 
-    @Column(name = "MaNCC", nullable = false)
+    @Column(name = "MaNCC")
     private Integer maNCC;
 
     @Column(name = "TrangThai", nullable = false, length = 20)
     private String trangThai;
+
+    @Column(length = 30)
+    private String loai;
+
+    @Column
+    private Integer maKH;
+
+    @Column(length = 100)
+    private String khoDoiUng;
+
+    @Column(length = 200)
+    private String lyDoTra;
+
+    @Column(length = 50)
+    private String nguoiDuyet;
+
+    @Column
+    private java.time.LocalDateTime lucDuyet;
+
+    public String getLoai() { return loai; }
+    public void setLoai(String loai) { this.loai = loai; }
+    public Integer getMaKH() { return maKH; }
+    public void setMaKH(Integer maKH) { this.maKH = maKH; }
+    public String getKhoDoiUng() { return khoDoiUng; }
+    public void setKhoDoiUng(String khoDoiUng) { this.khoDoiUng = khoDoiUng; }
+    public String getLyDoTra() { return lyDoTra; }
+    public void setLyDoTra(String lyDoTra) { this.lyDoTra = lyDoTra; }
+    public String getNguoiDuyet() { return nguoiDuyet; }
+    public void setNguoiDuyet(String nguoiDuyet) { this.nguoiDuyet = nguoiDuyet; }
+    public java.time.LocalDateTime getLucDuyet() { return lucDuyet; }
+    public void setLucDuyet(java.time.LocalDateTime lucDuyet) { this.lucDuyet = lucDuyet; }
 
     public PhieuNhap() {
     }

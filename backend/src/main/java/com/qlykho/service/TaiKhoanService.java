@@ -10,30 +10,53 @@ import com.qlykho.entity.VaiTro;
 import com.qlykho.repository.NhanVienRepository;
 import com.qlykho.repository.TaiKhoanRepository;
 import com.qlykho.repository.VaiTroRepository;
+import com.qlykho.security.AccountRole;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.security.SecureRandom;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.regex.Pattern;
 
 @Service
 public class TaiKhoanService {
+    private static final String PASSWORD_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+    private static final Pattern PHONE = Pattern.compile("^\\+?[0-9]{9,15}$");
     private final TaiKhoanRepository taiKhoanRepository;
     private final NhanVienRepository nhanVienRepository;
     private final VaiTroRepository vaiTroRepository;
     private final BCryptPasswordEncoder passwordEncoder;
+    private final JavaMailSender mailSender;
+    private final String mailFrom;
+    private final NhatKyThaoTacService auditLogs;
 
     public TaiKhoanService(
             TaiKhoanRepository taiKhoanRepository,
             NhanVienRepository nhanVienRepository,
             VaiTroRepository vaiTroRepository,
-            BCryptPasswordEncoder passwordEncoder
+            BCryptPasswordEncoder passwordEncoder,
+            JavaMailSender mailSender,
+            NhatKyThaoTacService auditLogs,
+            @Value("${spring.mail.username}") String mailFrom
     ) {
         this.taiKhoanRepository = taiKhoanRepository;
         this.nhanVienRepository = nhanVienRepository;
         this.vaiTroRepository = vaiTroRepository;
         this.passwordEncoder = passwordEncoder;
+        this.mailSender = mailSender;
+        this.auditLogs = auditLogs;
+        this.mailFrom = mailFrom;
     }
 
     public List<TaiKhoanResponse> layDanhSachTaiKhoan() {
@@ -42,20 +65,23 @@ public class TaiKhoanService {
 
     @Transactional
     public TaiKhoanResponse taoTaiKhoanQuanLy(TaoTaiKhoanQuanLyRequest request) {
-        validateCredentials(request == null ? null : request.tenDangNhap(), request == null ? null : request.matKhau());
-        return createAccount(request.tenDangNhap(), request.matKhau(), request.hoTen(), "Quản lý", null);
+        validateNewAccount(request == null ? null : request.hoTen(), request == null ? null : request.tenDangNhap(),
+                request == null ? null : request.email(), request == null ? null : request.soDienThoai());
+        return createAccount(request.tenDangNhap(), request.hoTen(), request.email(), request.soDienThoai(), "Quản lý", null);
     }
 
     @Transactional
     public TaiKhoanResponse taoTaiKhoanNhanVien(TaoTaiKhoanNhanVienRequest request) {
-        validateCredentials(request == null ? null : request.tenDangNhap(), request == null ? null : request.matKhau());
-        return createAccount(request.tenDangNhap(), request.matKhau(), request.hoTen(), "Nhân viên", request.maNV());
+        validateNewAccount(request == null ? null : request.hoTen(), request == null ? null : request.tenDangNhap(),
+                request == null ? null : request.email(), request == null ? null : request.soDienThoai());
+        return createAccount(request.tenDangNhap(), request.hoTen(), request.email(), request.soDienThoai(), "Nhân viên", request.maNV());
     }
 
     private TaiKhoanResponse createAccount(
             String username,
-            String rawPassword,
             String fullName,
+            String email,
+            String phone,
             String roleName,
             Integer existingEmployeeId
     ) {
@@ -63,26 +89,40 @@ public class TaiKhoanService {
             throw new IllegalArgumentException("Tên đăng nhập đã tồn tại.");
         }
 
-        VaiTro role = vaiTroRepository.findByTenVaiTro(roleName)
-                .orElseGet(() -> {
-                    VaiTro newRole = new VaiTro();
-                    newRole.setTenVaiTro(roleName);
-                    newRole.setMoTa(roleName + " hệ thống");
-                    return vaiTroRepository.save(newRole);
-                });
+        VaiTro role = vaiTroRepository.findOrCreate(roleName, roleName + " hệ thống");
 
-        Integer maNV = findOrCreateEmployeeId(existingEmployeeId, fullName, roleName);
+        Integer maNV = findOrCreateEmployeeId(existingEmployeeId, fullName.strip(), email.strip(), phone.strip(), roleName);
+        String rawPassword = randomPassword();
 
         TaiKhoan account = new TaiKhoan();
         account.setTenDangNhap(username);
         account.setMatKhau(passwordEncoder.encode(rawPassword));
+        account.setCanDoiMatKhau(true);
         account.setTrangThai(TaiKhoan.HOAT_DONG);
         account.setMaVaiTro(role.getMaVaiTro());
         account.setMaNV(maNV);
-        return toResponse(taiKhoanRepository.save(account));
+        TaiKhoan saved = taiKhoanRepository.saveAndFlush(account);
+        auditLogs.ghiLog(
+                "TAI_KHOAN", "THEM_MOI", "Tài khoản: " + fullName + " (#TK" + saved.getMaTK() + ")",
+                "Tạo tài khoản " + roleName + " cho " + fullName + ".",
+                null,
+                Map.of("tenDangNhap", username, "hoTen", fullName, "email", email.strip(), "vaiTro", roleName, "trangThai", TaiKhoan.HOAT_DONG)
+        );
+        sendCredentials(email.strip(), username, rawPassword);
+        return toResponse(saved);
     }
 
-    private Integer findOrCreateEmployeeId(Integer existingId, String fullName, String roleName) {
+    private Integer findOrCreateEmployeeId(Integer existingId, String fullName, String email, String phone, String roleName) {
+        if (nhanVienRepository.existsByEmail(email)) {
+            if (existingId == null || nhanVienRepository.existsByEmailAndMaNVNot(email, existingId)) {
+                throw new IllegalArgumentException("Email đã được sử dụng.");
+            }
+        }
+        if (nhanVienRepository.existsBySoDienThoai(phone)) {
+            if (existingId == null || nhanVienRepository.existsBySoDienThoaiAndMaNVNot(phone, existingId)) {
+                throw new IllegalArgumentException("Số điện thoại đã được sử dụng.");
+            }
+        }
         if (existingId != null) {
             NhanVien employee = nhanVienRepository.findById(existingId)
                     .orElseThrow(() -> new NoSuchElementException("Không tìm thấy hồ sơ nhân viên."));
@@ -92,27 +132,55 @@ public class TaiKhoanService {
             if (taiKhoanRepository.existsByMaNV(existingId)) {
                 throw new IllegalArgumentException("Hồ sơ nhân viên này đã có tài khoản.");
             }
+            employee.setHoTen(fullName);
+            employee.setEmail(email);
+            employee.setSoDienThoai(phone);
+            nhanVienRepository.saveAndFlush(employee);
             return existingId;
         }
-        String employeeName = fullName == null ? "" : fullName.strip();
-        if (employeeName.length() > 50) {
-            throw new IllegalArgumentException("Họ tên không được vượt quá 50 ký tự.");
-        }
         NhanVien employee = new NhanVien();
-        employee.setHoTen(employeeName);
+        employee.setHoTen(fullName);
+        employee.setEmail(email);
+        employee.setSoDienThoai(phone);
         employee.setChucVu(roleName);
-        return nhanVienRepository.save(employee).getMaNV();
+        return nhanVienRepository.saveAndFlush(employee).getMaNV();
     }
 
-    private void validateCredentials(String username, String rawPassword) {
-        if (isBlank(username) || isBlank(rawPassword)) {
-            throw new IllegalArgumentException("Tên đăng nhập và mật khẩu là bắt buộc.");
+    private void validateNewAccount(String fullName, String username, String email, String phone) {
+        if (isBlank(fullName) || isBlank(username) || isBlank(email) || isBlank(phone)) {
+            throw new IllegalArgumentException("Họ tên, tên đăng nhập, email và số điện thoại là bắt buộc.");
         }
-        if (username.length() > 50) {
-            throw new IllegalArgumentException("Tên đăng nhập không được vượt quá 50 ký tự.");
+        if (fullName.strip().length() > 50 || username.length() > 50 || email.strip().length() > 100 || phone.strip().length() > 20) {
+            throw new IllegalArgumentException("Thông tin tài khoản vượt quá độ dài cho phép.");
         }
-        if (rawPassword.length() < 8) {
-            throw new IllegalArgumentException("Mật khẩu phải có ít nhất 8 ký tự.");
+        if (!EMAIL.matcher(email.strip()).matches()) {
+            throw new IllegalArgumentException("Email không hợp lệ.");
+        }
+        if (!PHONE.matcher(phone.strip()).matches()) {
+            throw new IllegalArgumentException("Số điện thoại không hợp lệ.");
+        }
+    }
+
+    private String randomPassword() {
+        StringBuilder password = new StringBuilder(8);
+        for (int index = 0; index < 8; index++) {
+            password.append(PASSWORD_CHARACTERS.charAt(RANDOM.nextInt(PASSWORD_CHARACTERS.length())));
+        }
+        return password.toString();
+    }
+
+    private void sendCredentials(String email, String username, String password) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(mailFrom);
+        message.setTo(email);
+        message.setSubject("Thông tin đăng nhập hệ thống quản lý kho");
+        message.setText("Tài khoản của bạn đã được tạo.\nTên đăng nhập: " + username
+                + "\nMật khẩu: " + password);
+        try {
+            mailSender.send(message);
+        } catch (MailException exception) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Không gửi được email mật khẩu. Tài khoản chưa được tạo.", exception);
         }
     }
 
@@ -134,7 +202,8 @@ public class TaiKhoanService {
                 || isBlank(nhanVien.getChucVu())) {
             throw new IllegalArgumentException("Thông tin nhân viên không hợp lệ.");
         }
-        if (request.maVaiTro() == null || !vaiTroRepository.existsById(request.maVaiTro())) {
+        VaiTro selectedRole = request.maVaiTro() == null ? null : vaiTroRepository.findById(request.maVaiTro()).orElse(null);
+        if (selectedRole == null || AccountRole.fromName(selectedRole.getTenVaiTro()) == AccountRole.UNKNOWN) {
             throw new IllegalArgumentException("Vai trò không tồn tại.");
         }
         if (taiKhoanRepository.existsByTenDangNhap(request.tenDangNhap())) {
@@ -150,20 +219,30 @@ public class TaiKhoanService {
         taiKhoan.setTenDangNhap(request.tenDangNhap());
         taiKhoan.setMatKhau(passwordEncoder.encode(request.matKhau()));
         taiKhoan.setTrangThai(request.trangThai());
-        taiKhoan.setMaVaiTro(request.maVaiTro());
+        taiKhoan.setMaVaiTro(selectedRole.getMaVaiTro());
         taiKhoan.setMaNV(nhanVien.getMaNV());
         return toResponse(taiKhoanRepository.save(taiKhoan));
     }
 
     @Transactional
     public TaiKhoanResponse capNhatVaiTro(Integer maTK, Integer maVaiTro) {
-        if (maVaiTro == null || !vaiTroRepository.existsById(maVaiTro)) {
+        VaiTro role = maVaiTro == null ? null : vaiTroRepository.findById(maVaiTro).orElse(null);
+        if (role == null || AccountRole.fromName(role.getTenVaiTro()) == AccountRole.UNKNOWN) {
             throw new IllegalArgumentException("Vai trò không tồn tại.");
         }
         TaiKhoan taiKhoan = taiKhoanRepository.findByMaTKForUpdate(maTK)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy tài khoản."));
-        taiKhoan.setMaVaiTro(maVaiTro);
-        return toResponse(taiKhoanRepository.save(taiKhoan));
+        String oldRole = vaiTroRepository.findById(taiKhoan.getMaVaiTro()).map(VaiTro::getTenVaiTro).orElse("Không xác định");
+        taiKhoan.setMaVaiTro(role.getMaVaiTro());
+        TaiKhoan saved = taiKhoanRepository.save(taiKhoan);
+        TaiKhoanResponse response = toResponse(saved);
+        auditLogs.ghiLog(
+                "TAI_KHOAN", "DOI_VAI_TRO", "Tài khoản: " + response.hoTen() + " (#TK" + maTK + ")",
+                "Đổi vai trò từ " + oldRole + " sang " + role.getTenVaiTro() + ".",
+                Map.of("vaiTro", oldRole),
+                Map.of("vaiTro", role.getTenVaiTro())
+        );
+        return response;
     }
 
     @Transactional
@@ -176,15 +255,31 @@ public class TaiKhoanService {
         if (account.getTenDangNhap().equals(currentUsername) && TaiKhoan.NGUNG_HOAT_DONG.equals(trangThai)) {
             throw new IllegalArgumentException("Không thể ngừng hoạt động tài khoản đang đăng nhập.");
         }
+        String oldStatus = account.getTrangThai();
         account.setTrangThai(trangThai);
-        return toResponse(taiKhoanRepository.save(account));
+        TaiKhoanResponse response = toResponse(taiKhoanRepository.save(account));
+        auditLogs.ghiLog(
+                "TAI_KHOAN", "DOI_TRANG_THAI", "Tài khoản: " + response.hoTen() + " (#TK" + maTK + ")",
+                "Đổi trạng thái từ " + oldStatus + " sang " + trangThai + ".",
+                Map.of("trangThai", oldStatus),
+                Map.of("trangThai", trangThai)
+        );
+        return response;
     }
 
+    @Transactional
     public void xoaTaiKhoan(Integer maTK) {
-        if (!taiKhoanRepository.existsById(maTK)) {
-            throw new NoSuchElementException("Không tìm thấy tài khoản.");
-        }
-        taiKhoanRepository.deleteById(maTK);
+        TaiKhoan account = taiKhoanRepository.findById(maTK)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy tài khoản."));
+        TaiKhoanResponse response = toResponse(account);
+        String roleName = response.tenVaiTro();
+        taiKhoanRepository.delete(account);
+        auditLogs.ghiLog(
+                "TAI_KHOAN", "XOA", "Tài khoản: " + response.hoTen() + " (#TK" + maTK + ")",
+                "Xóa tài khoản " + response.tenDangNhap() + ".",
+                Map.of("tenDangNhap", response.tenDangNhap(), "hoTen", response.hoTen(), "vaiTro", roleName, "trangThai", response.trangThai()),
+                null
+        );
     }
 
     private TaiKhoanResponse toResponse(TaiKhoan taiKhoan) {
@@ -197,7 +292,9 @@ public class TaiKhoanService {
                 taiKhoan.getMaVaiTro(),
                 taiKhoan.getMaNV(),
                 employee == null ? "" : ThongTinNhanVienText.hoTenHienThi(employee.getHoTen(), taiKhoan.getTenDangNhap()),
-                roleName
+                roleName,
+                employee == null ? null : employee.getEmail(),
+                employee == null ? null : employee.getSoDienThoai()
         );
     }
 

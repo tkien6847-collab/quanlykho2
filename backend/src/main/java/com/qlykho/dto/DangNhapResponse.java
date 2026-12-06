@@ -5,6 +5,7 @@ public record DangNhapResponse(
         String tenDangNhap,
         Integer maVaiTro,
         String tenVaiTro,
-        Integer maNV
+        Integer maNV,
+        boolean canDoiMatKhau
 ) {
 }

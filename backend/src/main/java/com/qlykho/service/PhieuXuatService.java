@@ -1,124 +1,166 @@
 package com.qlykho.service;
 
-import com.qlykho.dto.ChiTietPhieuXuatRequest;
-import com.qlykho.dto.TaoPhieuXuatRequest;
-import com.qlykho.entity.ChiTietPhieuXuat;
-import com.qlykho.entity.ChiTietPhieuXuatId;
-import com.qlykho.entity.KhachHang;
-import com.qlykho.entity.PhieuXuat;
-import com.qlykho.repository.ChiTietPhieuXuatRepository;
-import com.qlykho.repository.HangHoaRepository;
-import com.qlykho.repository.KhachHangRepository;
-import com.qlykho.repository.NhanVienRepository;
-import com.qlykho.repository.PhieuXuatRepository;
+import com.qlykho.dto.*;
+import com.qlykho.entity.*;
+import com.qlykho.repository.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.util.HashSet;
-import java.util.List;
-import java.util.NoSuchElementException;
-import java.util.Set;
+import java.time.LocalDateTime;
+import java.util.*;
+import static com.qlykho.service.QuyTrinhKho.*;
 
 @Service
+@Transactional(isolation = Isolation.READ_COMMITTED)
 public class PhieuXuatService {
-    private static final String STATUS_PENDING = "Chờ duyệt";
-    private static final String STATUS_APPROVED = "Đã duyệt";
+    private final PhieuXuatRepository documents;
+    private final ChiTietPhieuXuatRepository details;
+    private final HangHoaRepository products;
+    private final QuyTrinhKho rules;
+    private final SoKho ledger;
+    private final DongLayHangRepository picks;
+    private final NhatKyThaoTacService auditLogs;
 
-    private final PhieuXuatRepository phieuXuatRepository;
-    private final ChiTietPhieuXuatRepository chiTietRepository;
-    private final HangHoaRepository hangHoaRepository;
-    private final NhanVienRepository nhanVienRepository;
-    private final KhachHangRepository khachHangRepository;
-
-    public PhieuXuatService(
-            PhieuXuatRepository phieuXuatRepository,
-            ChiTietPhieuXuatRepository chiTietRepository,
-            HangHoaRepository hangHoaRepository,
-            NhanVienRepository nhanVienRepository,
-            KhachHangRepository khachHangRepository
-    ) {
-        this.phieuXuatRepository = phieuXuatRepository;
-        this.chiTietRepository = chiTietRepository;
-        this.hangHoaRepository = hangHoaRepository;
-        this.nhanVienRepository = nhanVienRepository;
-        this.khachHangRepository = khachHangRepository;
+    public PhieuXuatService(PhieuXuatRepository documents, ChiTietPhieuXuatRepository details,
+            HangHoaRepository products, QuyTrinhKho rules, SoKho ledger, DongLayHangRepository picks,
+            NhatKyThaoTacService auditLogs) {
+        this.documents = documents;
+        this.details = details;
+        this.products = products;
+        this.rules = rules;
+        this.ledger = ledger;
+        this.picks = picks;
+        this.auditLogs = auditLogs;
     }
 
-    public List<PhieuXuat> layDanhSachPhieuXuat() {
-        return phieuXuatRepository.findAll();
+    public List<PhieuXuat> layDanhSachPhieuXuat() { return documents.findAll(); }
+
+    private PhieuXuat lock(Integer id) {
+        return documents.lockById(id).orElseThrow(() -> new NoSuchElementException("Không tìm thấy phiếu."));
     }
 
-    @Transactional
-    public PhieuXuat taoPhieuXuat(TaoPhieuXuatRequest request) {
-        validate(request);
-        PhieuXuat phieuXuat = new PhieuXuat();
-        phieuXuat.setNgayXuat(request.ngayXuat());
-        phieuXuat.setGhiChu(request.ghiChu());
-        phieuXuat.setMaNV(request.maNV());
-        phieuXuat.setMaKH(request.maKH());
-        phieuXuat.setTrangThai(STATUS_PENDING);
-        phieuXuat.setTongTien(request.chiTiet().stream()
-                .map(line -> line.donGiaXuat().multiply(BigDecimal.valueOf(line.soLuongXuat())))
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
-        PhieuXuat saved = phieuXuatRepository.save(phieuXuat);
-
-        List<ChiTietPhieuXuat> chiTiet = request.chiTiet().stream().map(line -> {
-            ChiTietPhieuXuat detail = new ChiTietPhieuXuat();
-            detail.setId(new ChiTietPhieuXuatId(saved.getMaPX(), line.maHH()));
-            detail.setSoLuongXuat(line.soLuongXuat());
-            detail.setDonGiaXuat(line.donGiaXuat());
-            return detail;
-        }).toList();
-        chiTietRepository.saveAll(chiTiet);
-        return saved;
-    }
-
-    public PhieuXuat capNhatTrangThai(Integer maPX, String trangThai) {
-        if (!STATUS_APPROVED.equals(trangThai)) {
-            throw new IllegalArgumentException("Chỉ hỗ trợ chuyển phiếu xuất sang trạng thái Đã duyệt.");
+    public PhieuXuat luu(Integer id, TaoPhieuXuatRequest request, Integer staff) {
+        PhieuXuat issue = id == null ? new PhieuXuat() : lock(id);
+        Map<String, Object> oldData = id == null ? null : snapshot(issue, details.findById_MaPX(id));
+        if (id != null) requireEditable(issue, staff);
+        String kind = request.loai() == null ? BAN : request.loai();
+        rules.validateHeader(false, kind, request.maNCC(), request.maKH(), request.khoDoiUng(), request.ngayXuat(), request.ghiChu());
+        require(request.chiTiet() != null && !request.chiTiet().isEmpty(), "Phiếu cần ít nhất một dòng yêu cầu xuất.");
+        require((request.nguoiNhanHang() == null || request.nguoiNhanHang().length() <= 100)
+                && (request.diaChiGiao() == null || request.diaChiGiao().length() <= 200), "Thông tin giao hàng quá dài.");
+        issue.setNguoiNhanHang(request.nguoiNhanHang());
+        issue.setDiaChiGiao(request.diaChiGiao());
+        issue.setMaNV(staff);
+        issue.setLoai(kind);
+        issue.setNgayXuat(request.ngayXuat());
+        issue.setGhiChu(request.ghiChu());
+        issue.setMaKH(BAN.equals(kind) ? request.maKH() : null);
+        issue.setMaNCC(TRA_NCC.equals(kind) ? request.maNCC() : null);
+        issue.setKhoDoiUng(CHUYEN.equals(kind) ? request.khoDoiUng().strip() : null);
+        issue.setTrangThai(DANG_LAY);
+        documents.save(issue);
+        if (id != null) {
+            picks.deleteByMaPX(id);
+            details.deleteAll(details.findById_MaPX(id));
+            details.flush();
         }
-        PhieuXuat phieuXuat = phieuXuatRepository.findById(maPX)
-                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy phiếu xuất."));
-        if (!STATUS_PENDING.equals(phieuXuat.getTrangThai())) {
-            throw new IllegalArgumentException("Chỉ phiếu đang chờ duyệt mới có thể được duyệt.");
-        }
-        phieuXuat.setTrangThai(STATUS_APPROVED);
-        return phieuXuatRepository.save(phieuXuat);
-    }
-
-    private void validate(TaoPhieuXuatRequest request) {
-        if (request == null
-                || request.ngayXuat() == null
-                || request.maNV() == null
-                || request.maKH() == null
-                || request.chiTiet() == null
-                || request.chiTiet().isEmpty()) {
-            throw new IllegalArgumentException("Thông tin phiếu xuất không hợp lệ.");
-        }
-        if (!nhanVienRepository.existsById(request.maNV())) {
-            throw new IllegalArgumentException("Nhân viên không tồn tại.");
-        }
-        KhachHang customer = khachHangRepository.findById(request.maKH())
-                .orElseThrow(() -> new IllegalArgumentException("Khách hàng không tồn tại."));
-        if (!KhachHang.HOAT_DONG.equals(customer.getTrangThai())) {
-            throw new IllegalArgumentException("Khách hàng đã ngừng hoạt động.");
-        }
-
-        Set<Integer> productIds = new HashSet<>();
+        Set<String> seen = new HashSet<>();
+        BigDecimal total = BigDecimal.ZERO;
+        List<ChiTietPhieuXuat> requested = new ArrayList<>();
         for (ChiTietPhieuXuatRequest line : request.chiTiet()) {
-            if (line == null
-                    || line.maHH() == null
-                    || line.soLuongXuat() == null
-                    || line.soLuongXuat() <= 0
-                    || line.donGiaXuat() == null
-                    || line.donGiaXuat().signum() < 0
-                    || !productIds.add(line.maHH())) {
-                throw new IllegalArgumentException("Chi tiết phiếu xuất không hợp lệ hoặc bị trùng hàng hóa.");
-            }
-            if (!hangHoaRepository.existsById(line.maHH())) {
-                throw new IllegalArgumentException("Hàng hóa không tồn tại: " + line.maHH());
-            }
+            require(line != null, "Dòng xuất trống.");
+            validateLine(line.maHH(), line.soLuongXuat(), line.donGiaXuat());
+            require(seen.add(line.maHH()) && products.existsById(line.maHH()), "Mã hàng xuất trùng hoặc không tồn tại.");
+            ChiTietPhieuXuat row = new ChiTietPhieuXuat();
+            row.setId(new ChiTietPhieuXuatId(issue.getMaPX(), line.maHH()));
+            row.setSoLuongXuat(line.soLuongXuat());
+            row.setDonGiaXuat(line.donGiaXuat());
+            requested.add(row);
+            total = total.add(line.donGiaXuat().multiply(BigDecimal.valueOf(line.soLuongXuat())));
         }
+        issue.setTongTien(total);
+        details.saveAll(requested);
+        ledger.plan(issue, requested);
+        auditLogs.ghiLog(
+                "PHIEU_XUAT", id == null ? "THEM_MOI" : "CAP_NHAT", "Phiếu xuất (#PX" + issue.getMaPX() + ")",
+                id == null ? "Tạo phiếu xuất mới." : "Cập nhật phiếu xuất.",
+                oldData,
+                snapshot(issue, requested)
+        );
+        return issue;
+    }
+
+    private void requireEditable(PhieuXuat issue, Integer staff) {
+        require(staff.equals(issue.getMaNV()) && (DANG_LAY.equals(issue.getTrangThai()) || TRA.equals(issue.getTrangThai())),
+                "Chỉ người lập được điều chỉnh phiếu đang lấy hàng hoặc bị trả lại.");
+    }
+
+    public PhieuXuat guiDuyet(Integer id, KiemDemRequest counts, Integer staff) {
+        PhieuXuat issue = lock(id);
+        requireEditable(issue, staff);
+        String oldStatus = issue.getTrangThai();
+        List<DongLayHang> list = ledger.pickList(id);
+        require(!list.isEmpty() && counts.chiTiet() != null && counts.chiTiet().size() == list.size(),
+                "Cần kiểm đếm đủ các dòng trong Pick List.");
+        Map<Long, Integer> actual = new HashMap<>();
+        for (KiemDemRequest.Dong row : counts.chiTiet()) {
+            require(row != null && row.id() != null && row.thucLay() != null && row.thucLay() >= 0
+                    && actual.put(row.id(), row.thucLay()) == null, "Số thực lấy hoặc dòng kiểm đếm không hợp lệ.");
+        }
+        for (DongLayHang pick : list) {
+            require(actual.containsKey(pick.getId()), "Pick List đã thay đổi. Hãy tải lại để kiểm đếm.");
+            pick.setThucLay(actual.get(pick.getId()));
+        }
+        issue.setTrangThai(CHO);
+        auditLogs.ghiLog(
+                "PHIEU_XUAT", "DOI_TRANG_THAI", "Phiếu xuất (#PX" + id + ")",
+                "Gửi phiếu xuất để duyệt sau khi kiểm đếm.",
+                Map.of("trangThai", oldStatus),
+                Map.of("trangThai", issue.getTrangThai())
+        );
+        return issue;
+    }
+
+    public PhieuXuat xetDuyet(Integer id, CapNhatTrangThaiRequest decision, String reviewer) {
+        PhieuXuat issue = lock(id);
+        require(CHO.equals(issue.getTrangThai()), "Phiếu không ở trạng thái chờ duyệt.");
+        String oldStatus = issue.getTrangThai();
+        if (TRA.equals(decision.trangThai())) {
+            issue.setLyDoTra(reason(decision.lyDo()));
+            issue.setTrangThai(TRA);
+        } else {
+            require(DUYET.equals(decision.trangThai()), "Quyết định duyệt không hợp lệ.");
+            ledger.issue(issue);
+            issue.setTrangThai(DUYET);
+            issue.setNguoiDuyet(reviewer);
+            issue.setLucDuyet(LocalDateTime.now(MUI_GIO));
+        }
+        auditLogs.ghiLog(
+                "PHIEU_XUAT", "DOI_TRANG_THAI", "Phiếu xuất (#PX" + id + ")",
+                "Chuyển trạng thái phiếu xuất từ " + oldStatus + " sang " + issue.getTrangThai() + ".",
+                Map.of("trangThai", oldStatus),
+                Map.of("trangThai", issue.getTrangThai())
+        );
+        return issue;
+    }
+
+    private Map<String, Object> snapshot(PhieuXuat issue, List<ChiTietPhieuXuat> lines) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("maPX", issue.getMaPX());
+        data.put("loai", issue.getLoai());
+        data.put("ngayXuat", issue.getNgayXuat());
+        data.put("tongTien", issue.getTongTien());
+        data.put("trangThai", issue.getTrangThai());
+        data.put("ghiChu", issue.getGhiChu());
+        data.put("chiTiet", lines.stream().map(line -> {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("maHH", line.getId().getMaHH());
+            row.put("soLuongXuat", line.getSoLuongXuat());
+            row.put("donGiaXuat", line.getDonGiaXuat());
+            return row;
+        }).toList());
+        return data;
     }
 }

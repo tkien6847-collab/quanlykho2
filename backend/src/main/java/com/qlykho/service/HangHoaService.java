@@ -4,19 +4,45 @@ import com.qlykho.entity.DanhMuc;
 import com.qlykho.entity.HangHoa;
 import com.qlykho.repository.DanhMucRepository;
 import com.qlykho.repository.HangHoaRepository;
+import com.qlykho.repository.ViTriKhoRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import com.qlykho.repository.DongNhapKhoRepository;
+import com.qlykho.repository.TonLoRepository;
+import com.qlykho.repository.ChiTietPhieuXuatRepository;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
 @Service
 public class HangHoaService {
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     private final HangHoaRepository hangHoaRepository;
     private final DanhMucRepository danhMucRepository;
 
-    public HangHoaService(HangHoaRepository hangHoaRepository, DanhMucRepository danhMucRepository) {
+    private final TonLoRepository lots;
+    private final DongNhapKhoRepository receipts;
+    private final ChiTietPhieuXuatRepository issues;
+    private final AnhHangHoaService images;
+    private final ViTriKhoRepository slots;
+    private final NhatKyThaoTacService auditLogs;
+
+    public HangHoaService(HangHoaRepository hangHoaRepository, DanhMucRepository danhMucRepository,
+                          TonLoRepository lots, DongNhapKhoRepository receipts, ChiTietPhieuXuatRepository issues,
+                          AnhHangHoaService images, ViTriKhoRepository slots, NhatKyThaoTacService auditLogs) {
+        this.slots = slots;
+        this.images = images;
+        this.auditLogs = auditLogs;
+        this.lots = lots;
+        this.receipts = receipts;
+        this.issues = issues;
         this.hangHoaRepository = hangHoaRepository;
         this.danhMucRepository = danhMucRepository;
     }
@@ -60,34 +86,86 @@ public class HangHoaService {
                 .orElseGet(List::of);
     }
 
-    @Transactional
-    public HangHoa themHangHoa(HangHoa hangHoa) {
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public HangHoa themHangHoa(HangHoa hangHoa, MultipartFile anh) {
         resolveCategory(hangHoa, null);
-        hangHoa.setMaHH(null);
         hangHoa.setSoLuongTon(0);
         hangHoa.setTrangThai("Hoạt động");
-        validate(hangHoa);
-        return hangHoaRepository.save(hangHoa);
+        validate(hangHoa, null);
+        hangHoa.setMaHH(MaHangHoa.resolve(hangHoa.getMaHH(), hangHoa.getTenDM(), hangHoa.getTenHH()));
+        if (hangHoaRepository.existsById(hangHoa.getMaHH())) {
+            throw new IllegalArgumentException("Mã hàng hóa đã tồn tại. Vui lòng nhập mã khác.");
+        }
+        if (anh != null) images.upload(hangHoa, anh);
+        entityManager.persist(hangHoa);
+        auditLogs.ghiLog(
+                "HANG_HOA", "THEM_MOI", hangHoa.getTenHH() + " (#" + hangHoa.getMaHH() + ")",
+                "Thêm mặt hàng mới.",
+                null,
+                snapshot(hangHoa)
+        );
+        return hangHoa;
     }
 
-    @Transactional
-    public HangHoa capNhatHangHoa(Integer maHH, HangHoa thongTinMoi) {
-        HangHoa hangHoa = hangHoaRepository.findById(maHH)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public HangHoa capNhatHangHoa(String maHH, HangHoa thongTinMoi, MultipartFile anh, boolean giuAnhHienTai) {
+        HangHoa hangHoa = hangHoaRepository.lockById(maHH)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy hàng hóa."));
+        Map<String, Object> oldData = snapshot(hangHoa);
         if (thongTinMoi != null) {
             resolveCategory(thongTinMoi, hangHoa.getMaDM());
             thongTinMoi.setMaHH(maHH);
+            thongTinMoi.setSoLuongTon(hangHoa.getSoLuongTon());
         }
-        validate(thongTinMoi);
-        return hangHoaRepository.save(thongTinMoi);
+        validate(thongTinMoi, hangHoa.getViTriKe());
+        if (anh != null) {
+            images.upload(thongTinMoi, anh);
+            images.deleteAfterCommit(hangHoa.getCloudinaryPublicId());
+        } else if (giuAnhHienTai || Objects.equals(hangHoa.getHinhAnh(), thongTinMoi.getHinhAnh())) {
+            thongTinMoi.setHinhAnh(hangHoa.getHinhAnh());
+            thongTinMoi.setCloudinaryPublicId(hangHoa.getCloudinaryPublicId());
+        } else {
+            images.deleteAfterCommit(hangHoa.getCloudinaryPublicId());
+        }
+        HangHoa saved = hangHoaRepository.save(thongTinMoi);
+        auditLogs.ghiLog(
+                "HANG_HOA", "CAP_NHAT", saved.getTenHH() + " (#" + saved.getMaHH() + ")",
+                "Cập nhật thông tin mặt hàng.",
+                oldData,
+                snapshot(saved)
+        );
+        return saved;
     }
 
     @Transactional
-    public void xoaHangHoa(Integer maHH) {
-        if (!hangHoaRepository.existsById(maHH)) {
-            throw new NoSuchElementException("Không tìm thấy hàng hóa.");
-        }
+    public void xoaHangHoa(String maHH) {
+        HangHoa product = hangHoaRepository.lockById(maHH)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy hàng hóa."));
+        if (lots.existsByMaHH(maHH) || receipts.existsByMaHH(maHH) || issues.existsById_MaHH(maHH))
+            throw new IllegalArgumentException("Hàng hóa đã có tồn hoặc được sử dụng trên phiếu kho.");
+        Map<String, Object> oldData = snapshot(product);
         hangHoaRepository.deleteById(maHH);
+        images.deleteAfterCommit(product.getCloudinaryPublicId());
+        auditLogs.ghiLog(
+                "HANG_HOA", "XOA", product.getTenHH() + " (#" + product.getMaHH() + ")",
+                "Xóa mặt hàng.",
+                oldData,
+                null
+        );
+    }
+
+    private Map<String, Object> snapshot(HangHoa product) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("maHH", product.getMaHH());
+        data.put("tenHH", product.getTenHH());
+        data.put("tenDM", product.getMaDM() == null ? null
+                : danhMucRepository.findById(product.getMaDM()).map(DanhMuc::getTenDM).orElse(null));
+        data.put("donViTinh", product.getDonViTinh());
+        data.put("donGia", product.getDonGia());
+        data.put("soLuongTon", product.getSoLuongTon());
+        data.put("viTriKe", product.getViTriKe());
+        data.put("trangThai", product.getTrangThai());
+        return data;
     }
 
     private void resolveCategory(HangHoa hangHoa, Integer currentCategoryId) {
@@ -118,7 +196,7 @@ public class HangHoaService {
         hangHoa.setTenDM(category.getTenDM());
     }
 
-    private void validate(HangHoa hangHoa) {
+    private void validate(HangHoa hangHoa, String currentLocation) {
         if (hangHoa == null
                 || isBlank(hangHoa.getTenHH())
                 || isBlank(hangHoa.getDonViTinh())
@@ -131,15 +209,17 @@ public class HangHoaService {
             throw new IllegalArgumentException("Thông tin hàng hóa không hợp lệ.");
         }
         String location = hangHoa.getViTriKe();
-        if (!isBlank(location)) {
-            boolean occupied = hangHoa.getMaHH() == null
-                    ? hangHoaRepository.existsByViTriKeIgnoreCase(location.trim())
-                    : hangHoaRepository.existsByViTriKeIgnoreCaseAndMaHHNot(location.trim(), hangHoa.getMaHH());
-            if (occupied) {
-                throw new IllegalArgumentException("Vị trí kệ đã có sản phẩm.");
-            }
-            hangHoa.setViTriKe(location.trim());
+        if (isBlank(location)) return;
+        if (currentLocation != null && currentLocation.trim().equalsIgnoreCase(location.trim())) {
+            hangHoa.setViTriKe(currentLocation);
+            return;
         }
+        String slot = slots.findLockedByMaViTriCodeIgnoreCase(location.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Vị trí kệ không tồn tại.")).getMaViTriCode();
+        if (hangHoaRepository.existsByViTriKeIgnoreCase(slot) || lots.occupiedByOtherProduct(slot, hangHoa.getMaHH())) {
+            throw new IllegalArgumentException("Vị trí kệ đã có sản phẩm.");
+        }
+        hangHoa.setViTriKe(slot);
     }
 
     private HangHoa includeCategoryName(HangHoa hangHoa) {

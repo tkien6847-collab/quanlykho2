@@ -1,5 +1,9 @@
 package com.qlykho.controller;
 
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.PutMapping;
+import com.qlykho.service.DangNhapService;
+import com.qlykho.dto.KiemDemRequest;
 import com.qlykho.dto.CapNhatTrangThaiRequest;
 import com.qlykho.dto.TaoPhieuXuatRequest;
 import com.qlykho.entity.PhieuXuat;
@@ -21,7 +25,10 @@ import java.util.List;
 public class PhieuXuatController {
     private final PhieuXuatService phieuXuatService;
 
-    public PhieuXuatController(PhieuXuatService phieuXuatService) {
+    private final DangNhapService identity;
+
+    public PhieuXuatController(PhieuXuatService phieuXuatService, DangNhapService identity) {
+        this.identity = identity;
         this.phieuXuatService = phieuXuatService;
     }
 
@@ -31,15 +38,25 @@ public class PhieuXuatController {
     }
 
     @PostMapping
-    public ResponseEntity<PhieuXuat> taoPhieuXuat(@RequestBody TaoPhieuXuatRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(phieuXuatService.taoPhieuXuat(request));
+    public ResponseEntity<PhieuXuat> taoPhieuXuat(@RequestBody TaoPhieuXuatRequest request, Authentication auth) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(phieuXuatService.luu(null, request, identity.layDanhTinh(auth.getName()).maNV()));
+    }
+
+    @PutMapping("/{id}")
+    public PhieuXuat sua(@PathVariable Integer id, @RequestBody TaoPhieuXuatRequest request, Authentication auth) {
+        return phieuXuatService.luu(id, request, identity.layDanhTinh(auth.getName()).maNV());
+    }
+
+    @PostMapping("/{id}/gui-duyet")
+    public PhieuXuat guiDuyet(@PathVariable Integer id, @RequestBody KiemDemRequest counts, Authentication auth) {
+        return phieuXuatService.guiDuyet(id, counts, identity.layDanhTinh(auth.getName()).maNV());
     }
 
     @PatchMapping("/{maPX}/trang-thai")
     public PhieuXuat capNhatTrangThai(
             @PathVariable Integer maPX,
-            @RequestBody CapNhatTrangThaiRequest request
+            @RequestBody CapNhatTrangThaiRequest request, Authentication auth
     ) {
-        return phieuXuatService.capNhatTrangThai(maPX, request.trangThai());
+        return phieuXuatService.xetDuyet(maPX, request, auth.getName());
     }
 }

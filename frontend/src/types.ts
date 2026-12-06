@@ -1,10 +1,11 @@
-﻿export type Role = "admin" | "manager" | "employee";
+export type Role = "admin" | "manager" | "employee";
 
 export interface AuthUser {
   tenDangNhap: string;
   maVaiTro: number;
   tenVaiTro: string;
   maNV: number;
+  canDoiMatKhau: boolean;
 }
 
 export interface LoginResponse extends AuthUser {
@@ -15,6 +16,7 @@ export type PageId =
   | "dashboard"
   | "profile"
   | "accounts"
+  | "audit-logs"
   | "categories"
   | "employees"
   | "inventory"
@@ -43,6 +45,29 @@ export interface Account {
   maNV: number;
   hoTen: string;
   tenVaiTro: string;
+  email: string | null;
+  soDienThoai: string | null;
+}
+
+export interface AuditLog {
+  id: number;
+  nguoiThucHien: string;
+  taiKhoanId: number | null;
+  phanHe: string;
+  hanhDong: string;
+  banGhiTacDong: string;
+  chiTiet: string;
+  duLieuCu: string | null;
+  duLieuMoi: string | null;
+  thoiGian: string;
+}
+
+export interface AuditLogPage {
+  content: AuditLog[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
 }
 
 export interface PersonalProfile {
@@ -55,7 +80,7 @@ export interface PersonalProfile {
 }
 
 export interface Product {
-  maHH?: number;
+  maHH?: string;
   tenHH: string;
   donViTinh: string;
   donGia: number;
@@ -112,6 +137,13 @@ export interface Employee {
 }
 
 export interface InventoryDocument {
+  loai?: string;
+  lyDoTra?: string;
+  khoDoiUng?: string;
+  nguoiDuyet?: string;
+  lucDuyet?: string;
+  nguoiNhanHang?: string;
+  diaChiGiao?: string;
   maPN?: number;
   maPX?: number;
   ngayNhap?: string;
@@ -124,23 +156,16 @@ export interface InventoryDocument {
   trangThai: string;
 }
 
-export interface DocumentLine {
-  maHH: number;
-  soLuong: number;
-  donGia: number;
-  hanSuDung?: string;
-}
-
-export interface InboundDocumentDetail {
-  chiTiet: {
-    id: {
-      maPN: number;
-      maHH: number;
-    };
-    soLuongNhap: number;
-    donGiaNhap: number;
-    hanSuDung: string | null;
-  }[];
+export interface StockLot {
+  id: number;
+  maHH: string;
+  maLo: string;
+  viTri: string;
+  viTriNhap: string;
+  soLuongNhap: number;
+  conLai: number;
+  tinhTrang: string;
+  hanSuDung: string | null;
 }
 
 export interface WarehouseReport {

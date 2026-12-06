@@ -3,6 +3,7 @@ import Footer from "./layout/Footer";
 import Header from "./layout/Header";
 import Sidebar, { getNavigation } from "./layout/Sidebar";
 import LoginPage from "./components/LoginPage";
+import ChangePasswordDialog from "./components/ChangePasswordDialog";
 import Workspace from "./components/Workspace";
 import { apiRequest } from "./services/api";
 import type { AuthUser, LoginResponse, PageId, Role } from "./types";
@@ -56,6 +57,7 @@ export default function App() {
       maVaiTro: session.maVaiTro,
       tenVaiTro: session.tenVaiTro,
       maNV: session.maNV,
+      canDoiMatKhau: session.canDoiMatKhau,
     });
   }, []);
 
@@ -72,6 +74,10 @@ export default function App() {
 
   if (!user || !role) {
     return <LoginPage key={authError} initialMessage={authError} onLogin={login} />;
+  }
+
+  if (user.canDoiMatKhau) {
+    return <ChangePasswordDialog onChanged={(identity) => setUser(identity)} onLogout={logout} />;
   }
 
   const allowedPages = getNavigation(role).map((item) => item.id);

@@ -1,5 +1,8 @@
 package com.qlykho.controller;
 
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.PutMapping;
+import com.qlykho.service.DangNhapService;
 import com.qlykho.dto.CapNhatTrangThaiRequest;
 import com.qlykho.dto.TaoPhieuNhapRequest;
 import com.qlykho.entity.PhieuNhap;
@@ -21,7 +24,10 @@ import java.util.List;
 public class PhieuNhapController {
     private final PhieuNhapService phieuNhapService;
 
-    public PhieuNhapController(PhieuNhapService phieuNhapService) {
+    private final DangNhapService identity;
+
+    public PhieuNhapController(PhieuNhapService phieuNhapService, DangNhapService identity) {
+        this.identity = identity;
         this.phieuNhapService = phieuNhapService;
     }
 
@@ -31,15 +37,25 @@ public class PhieuNhapController {
     }
 
     @PostMapping
-    public ResponseEntity<PhieuNhap> taoPhieuNhap(@RequestBody TaoPhieuNhapRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(phieuNhapService.taoPhieuNhap(request));
+    public ResponseEntity<PhieuNhap> taoPhieuNhap(@RequestBody TaoPhieuNhapRequest request, Authentication auth) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(phieuNhapService.luu(null, request, identity.layDanhTinh(auth.getName()).maNV()));
+    }
+
+    @PutMapping("/{id}")
+    public PhieuNhap sua(@PathVariable Integer id, @RequestBody TaoPhieuNhapRequest request, Authentication auth) {
+        return phieuNhapService.luu(id, request, identity.layDanhTinh(auth.getName()).maNV());
+    }
+
+    @PostMapping("/{id}/gui-duyet")
+    public PhieuNhap guiDuyet(@PathVariable Integer id, Authentication auth) {
+        return phieuNhapService.guiDuyet(id, identity.layDanhTinh(auth.getName()).maNV());
     }
 
     @PatchMapping("/{maPN}/trang-thai")
     public PhieuNhap capNhatTrangThai(
             @PathVariable Integer maPN,
-            @RequestBody CapNhatTrangThaiRequest request
+            @RequestBody CapNhatTrangThaiRequest request, Authentication auth
     ) {
-        return phieuNhapService.capNhatTrangThai(maPN, request.trangThai());
+        return phieuNhapService.xetDuyet(maPN, request, auth.getName());
     }
 }
