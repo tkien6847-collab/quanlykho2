@@ -36,6 +36,7 @@
 │   └── package.json
 └── postman/              # Collection và biến Postman
 ```
+sau này bổ sung thêm chức năng khác thì update 
 
 ## Yêu cầu
 
