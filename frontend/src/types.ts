@@ -188,7 +188,19 @@ export interface ReportFilterResult {
 
 export interface ReportChart {
   cheDo: string;
-  moc: { ngay: string; nhan: string; soLuongNhap: number; soLuongXuat: number; tonKhoLuyKe: number }[];
+  moc: { ngay: string; nhan: string; soLuongNhap: number; soLuongXuat: number; tonKhoLuyKe: number | null }[];
+}
+
+export interface TopOutboundReport {
+  tuNgay: string;
+  denNgay: string;
+  sanPham: { maHH: string; tenHH: string; soLuongXuat: number }[];
+}
+
+export interface InventoryValueReport {
+  tongGiaTri: number;
+  soLuongChuaCoGiaVon: number;
+  theoDanhMuc: { maDM: number; tenDM: string; giaTri: number }[];
 }
 
 export interface StorageSlot {

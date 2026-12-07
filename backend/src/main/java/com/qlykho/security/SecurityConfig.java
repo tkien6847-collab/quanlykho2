@@ -50,7 +50,7 @@ public class SecurityConfig {
                                 "/fonts/**",
                                 "/webjars/**"
                         ).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/forgot-password").permitAll()
                         .requestMatchers("/api/auth/me/profile").hasAnyRole("ADMIN", "MANAGER", "EMPLOYEE")
                         .requestMatchers(HttpMethod.GET, "/api/danh-muc/lua-chon").hasAnyRole("ADMIN", "MANAGER", "EMPLOYEE")
                         .requestMatchers(HttpMethod.GET, "/api/danh-muc").hasAnyRole("ADMIN", "MANAGER")

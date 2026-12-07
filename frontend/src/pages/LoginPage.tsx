@@ -13,6 +13,11 @@ export default function LoginPage({ onLogin, initialMessage = "" }: LoginPagePro
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(initialMessage);
   const [submitting, setSubmitting] = useState(false);
+  const [forgotPassword, setForgotPassword] = useState(false);
+  const [email, setEmail] = useState("");
+  const [recoveryMessage, setRecoveryMessage] = useState("");
+  const [recoveryError, setRecoveryError] = useState(false);
+  const [recovering, setRecovering] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -31,6 +36,38 @@ export default function LoginPage({ onLogin, initialMessage = "" }: LoginPagePro
     }
   };
 
+  const requestPasswordReset = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setRecoveryMessage("");
+    setRecoveryError(false);
+    setRecovering(true);
+    try {
+      const result = await apiRequest<{ message: string }>("/api/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ tenDangNhap, email }),
+      });
+      setRecoveryMessage(result.message);
+    } catch (cause) {
+      setRecoveryMessage(cause instanceof Error ? cause.message : "Không thể gửi yêu cầu khôi phục mật khẩu.");
+      setRecoveryError(true);
+    } finally {
+      setRecovering(false);
+    }
+  };
+
+  const openPasswordRecovery = () => {
+    setError("");
+    setRecoveryMessage("");
+    setRecoveryError(false);
+    setForgotPassword(true);
+  };
+
+  const returnToLogin = () => {
+    setRecoveryMessage("");
+    setRecoveryError(false);
+    setForgotPassword(false);
+  };
+
   return (
     <main className="login-page">
       <section className="login-intro" aria-label="Giới thiệu KhoFlow">
@@ -45,50 +82,77 @@ export default function LoginPage({ onLogin, initialMessage = "" }: LoginPagePro
       <section className="login-form-side">
         <div className="login-form-wrap">
           <div className="login-heading">
-            <h2>Đăng nhập vào hệ thống</h2>
-            <p>Vui lòng nhập tài khoản để tiếp tục</p>
+            <h2>{forgotPassword ? "Khôi phục mật khẩu" : "Đăng nhập vào hệ thống"}</h2>
+            <p>{forgotPassword ? "Nhập tên đăng nhập và email đã đăng ký." : "Vui lòng nhập tài khoản để tiếp tục"}</p>
           </div>
-          <form className="login-form" onSubmit={(event) => void submit(event)}>
-            {error && <div className="alert alert-error" role="alert">{error}</div>}
-            <label className="field">
-              <span className="login-field-label">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="7" r="3" /><path d="M5 20v-2a7 7 0 0 1 14 0v2H5Z" /></svg>
-                Tên đăng nhập
-              </span>
-              <div className="login-input-wrap">
-                <input
-                  autoComplete="username"
-                  required
-                  value={tenDangNhap}
-                  onChange={(event) => setTenDangNhap(event.target.value)}
-                  placeholder="Nhập tên đăng nhập"
-                />
-              </div>
-            </label>
-            <label className="field">
-              <span className="login-field-label">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2" /></svg>
-                Mật khẩu
-              </span>
-              <div className="login-input-wrap">
-                <input
-                  autoComplete="current-password"
-                  required
-                  type={showPassword ? "text" : "password"}
-                  value={matKhau}
-                  onChange={(event) => setMatKhau(event.target.value)}
-                  placeholder="Nhập mật khẩu"
-                />
-                <button className="password-toggle" type="button" aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"} onClick={() => setShowPassword((visible) => !visible)}>
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.5" />{!showPassword && <path d="M3 3l18 18" />}</svg>
+          {forgotPassword ? (
+            <form className="login-form" onSubmit={(event) => void requestPasswordReset(event)}>
+              {recoveryMessage && <div className={`alert ${recoveryError ? "alert-error" : "alert-success"}`} role={recoveryError ? "alert" : "status"}>{recoveryMessage}</div>}
+              <label className="field">
+                <span className="login-field-label">Tên đăng nhập</span>
+                <div className="login-input-wrap">
+                  <input autoComplete="username" required maxLength={50} value={tenDangNhap}
+                    onChange={(event) => setTenDangNhap(event.target.value)} placeholder="Nhập tên đăng nhập" />
+                </div>
+              </label>
+              <label className="field">
+                <span className="login-field-label">Email đã đăng ký</span>
+                <div className="login-input-wrap">
+                  <input autoComplete="email" type="email" required maxLength={100} value={email}
+                    onChange={(event) => setEmail(event.target.value)} placeholder="Nhập email đã đăng ký" />
+                </div>
+              </label>
+              <button className="button button-primary login-submit" disabled={recovering}>
+                {recovering ? "Đang gửi..." : "Gửi mật khẩu tạm thời"}
+              </button>
+              <button className="login-forgot-link" type="button" onClick={returnToLogin}>Quay lại đăng nhập</button>
+            </form>
+          ) : (
+            <>
+              <form className="login-form" onSubmit={(event) => void submit(event)}>
+                {error && <div className="alert alert-error" role="alert">{error}</div>}
+                <label className="field">
+                  <span className="login-field-label">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="7" r="3" /><path d="M5 20v-2a7 7 0 0 1 14 0v2H5Z" /></svg>
+                    Tên đăng nhập
+                  </span>
+                  <div className="login-input-wrap">
+                    <input
+                      autoComplete="username"
+                      required
+                      value={tenDangNhap}
+                      onChange={(event) => setTenDangNhap(event.target.value)}
+                      placeholder="Nhập tên đăng nhập"
+                    />
+                  </div>
+                </label>
+                <label className="field">
+                  <span className="login-field-label">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2" /></svg>
+                    Mật khẩu
+                  </span>
+                  <div className="login-input-wrap">
+                    <input
+                      autoComplete="current-password"
+                      required
+                      type={showPassword ? "text" : "password"}
+                      value={matKhau}
+                      onChange={(event) => setMatKhau(event.target.value)}
+                      placeholder="Nhập mật khẩu"
+                    />
+                    <button className="password-toggle" type="button" aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"} onClick={() => setShowPassword((visible) => !visible)}>
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.5" />{!showPassword && <path d="M3 3l18 18" />}</svg>
+                    </button>
+                  </div>
+                </label>
+                <button className="login-forgot-link" type="button" onClick={openPasswordRecovery}>Quên mật khẩu?</button>
+                <button className="button button-primary login-submit" disabled={submitting}>
+                  <span aria-hidden="true">↪</span>{submitting ? "Đang xác thực..." : "Đăng nhập"}
                 </button>
-              </div>
-            </label>
-            <button className="button button-primary login-submit" disabled={submitting}>
-              <span aria-hidden="true">↪</span>{submitting ? "Đang xác thực..." : "Đăng nhập"}
-            </button>
-          </form>
-          <p className="login-help"><span className="login-help-icon" aria-hidden="true">ⓘ</span>Gặp vấn đề khi đăng nhập? <a href="https://zalo.me/0974757490" target="_blank" rel="noopener noreferrer">Liên hệ quản trị viên.</a></p>
+              </form>
+              <p className="login-help"><span className="login-help-icon" aria-hidden="true">ⓘ</span>Gặp vấn đề khi đăng nhập? <a href="https://zalo.me/0974757490" target="_blank" rel="noopener noreferrer">Liên hệ quản trị viên.</a></p>
+            </>
+          )}
         </div>
       </section>
     </main>

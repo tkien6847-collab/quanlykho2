@@ -1,6 +1,7 @@
 package com.qlykho.service;
 
 import com.qlykho.dto.TaiKhoanResponse;
+import com.qlykho.dto.QuenMatKhauRequest;
 import com.qlykho.dto.TaoTaiKhoanQuanLyRequest;
 import com.qlykho.dto.TaoTaiKhoanNhanVienRequest;
 import com.qlykho.dto.TaoTaiKhoanRequest;
@@ -181,6 +182,46 @@ public class TaiKhoanService {
         } catch (MailException exception) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Không gửi được email mật khẩu. Tài khoản chưa được tạo.", exception);
+        }
+    }
+
+    @Transactional
+    public void khoiPhucMatKhau(QuenMatKhauRequest request) {
+        if (request == null || isBlank(request.tenDangNhap()) || isBlank(request.email())
+                || request.tenDangNhap().length() > 50 || request.email().length() > 100) {
+            return;
+        }
+
+        TaiKhoan account = taiKhoanRepository.findByTenDangNhapForUpdate(request.tenDangNhap().strip()).orElse(null);
+        if (account == null || !account.dangHoatDong()) {
+            return;
+        }
+
+        NhanVien employee = nhanVienRepository.findById(account.getMaNV()).orElse(null);
+        if (employee == null || isBlank(employee.getEmail())
+                || !employee.getEmail().strip().equalsIgnoreCase(request.email().strip())) {
+            return;
+        }
+
+        String temporaryPassword = randomPassword();
+        account.setMatKhau(passwordEncoder.encode(temporaryPassword));
+        account.setCanDoiMatKhau(true);
+        sendResetCredentials(employee.getEmail().strip(), account.getTenDangNhap(), temporaryPassword);
+    }
+
+    private void sendResetCredentials(String email, String username, String password) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(mailFrom);
+        message.setTo(email);
+        message.setSubject("Khôi phục mật khẩu hệ thống quản lý kho");
+        message.setText("Yêu cầu khôi phục mật khẩu của bạn đã được xử lý.\nTên đăng nhập: " + username
+                + "\nMật khẩu tạm thời: " + password
+                + "\nVui lòng đăng nhập và đổi mật khẩu ngay.");
+        try {
+            mailSender.send(message);
+        } catch (MailException exception) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Không gửi được email khôi phục mật khẩu. Vui lòng thử lại sau.", exception);
         }
     }
 

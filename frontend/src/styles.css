@@ -175,6 +175,32 @@ tbody tr:hover { background: #fcfcfe; }
 .report-chart-legend .legend-in { background: #0d9488; }
 .report-chart-legend .legend-out { background: #f07820; }
 .report-chart-legend .legend-stock { width: 15px; height: 3px; background: #d6b54b; }
+.report-insight-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.report-insight-panel { min-width: 0; border: 1px solid #e5eaf2; border-radius: 12px; box-shadow: 0 3px 12px rgba(17,38,67,.045); }
+.report-insight-empty { display: grid; min-height: 220px; place-items: center; padding: 24px; color: #64748b; text-align: center; }
+.report-top-bars { display: grid; gap: 18px; padding: 24px 0 12px; }
+.report-top-row { display: grid; grid-template-columns: minmax(105px, 31%) minmax(80px, 1fr) auto; align-items: center; gap: 12px; font-size: 12px; }
+.report-top-label { display: grid; min-width: 0; gap: 3px; color: #0b1f33; }
+.report-top-label strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-top-label span { color: #64748b; font-size: 11px; }
+.report-top-track { height: 20px; overflow: hidden; border-radius: 5px; background: #f1f5fb; }
+.report-top-bar { height: 100%; border-radius: 5px; background: #1768c4; transition: width .2s ease, background .2s ease; }
+.report-top-row:hover .report-top-bar { background: #0b4f9c; }
+.report-top-value { min-width: 32px; color: #0b1f33; text-align: right; }
+.report-value-layout { display: flex; align-items: center; gap: 24px; padding: 12px 0; }
+.report-doughnut { display: grid; width: 210px; height: 210px; flex: 0 0 210px; place-items: center; border-radius: 50%; }
+.report-doughnut-center { display: flex; width: 67%; height: 67%; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 50%; background: #fff; text-align: center; box-shadow: 0 0 0 1px #e5eaf2; }
+.report-doughnut-center span { color: #64748b; font-size: 11px; }
+.report-doughnut-center strong { max-width: 95%; color: #0b1f33; font-size: 17px; overflow-wrap: anywhere; }
+.report-value-legend { display: grid; flex: 1; gap: 10px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.report-value-legend li { display: grid; grid-template-columns: 10px minmax(60px, 1fr) auto auto; align-items: center; gap: 7px; color: #475569; font-size: 11px; }
+.report-value-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.report-value-legend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-value-legend strong { color: #0b1f33; font-weight: 600; }
+.report-value-legend small { color: #64748b; }
+.report-cost-note { margin: 10px 0 0; color: #a16207; font-size: 11px; }
+@media (max-width: 1100px) { .report-insight-grid { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .report-value-layout { flex-direction: column; align-items: stretch; } .report-doughnut { align-self: center; } .report-top-row { grid-template-columns: minmax(80px, 35%) minmax(50px, 1fr) auto; gap: 7px; } }
 .approval-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .approval-choice-card { display: flex; min-height: 220px; flex-direction: column; align-items: flex-start; padding: 24px; border-color: #e6eaf1; color: #364154; text-align: left; transition: .18s ease; }
 .approval-choice-card:hover { border-color: #c9c4ff; box-shadow: 0 9px 26px rgba(49,46,111,.08); transform: translateY(-2px); }
@@ -627,6 +653,9 @@ td { font-size: 11px; }
 .login-help-icon { margin-right: 6px; font-size: 21px; line-height: 1; }
 .login-help a { color: #0059db; text-decoration: none; }
 .login-help a:hover { text-decoration: underline; }
+.login-forgot-link { justify-self: end; padding: 0; border: 0; color: #0059db; background: transparent; font-size: 14px; font-weight: 600; }
+.login-forgot-link:hover { text-decoration: underline; }
+.login-forgot-link:focus-visible { outline: 2px solid #318ff7; outline-offset: 3px; }
 
 @media (max-height: 820px) and (min-width: 1281px) {
   .login-intro-brand { font-size: 25px; }

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KhoFlow · Xem trước biểu đồ báo cáo</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: #f1f5fb; color: #0b1f33; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .shell { display: flex; min-height: 100vh; }
+    aside { width: 222px; flex: 0 0 222px; padding: 28px 17px; color: #b5c3d5; background: #0b1f33; }
+    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 45px; color: white; font-size: 18px; font-weight: 750; }
+    .mark { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 10px; color: white; background: linear-gradient(135deg,#47b9f4,#4e5bd5); font-weight: 800; }
+    .nav { margin-bottom: 9px; padding: 11px 12px; border-radius: 8px; font-size: 12px; }
+    .nav.active { color: white; background: #1c3b5c; font-weight: 700; }
+    main { width: 100%; min-width: 0; padding: 36px clamp(18px,3vw,44px) 55px; }
+    .crumb { color: #8493a7; font-size: 11px; }
+    h1 { margin: 12px 0 5px; font-size: 27px; letter-spacing: -.6px; }
+    .intro { margin: 0 0 12px; color: #64748b; font-size: 13px; }
+    .sample { display: inline-block; margin: 6px 0 22px; padding: 6px 10px; border-radius: 6px; color: #245fa5; background: #e3efff; font-size: 11px; font-weight: 650; }
+    .context { margin-bottom: 16px; padding: 18px 22px; border: 1px solid #e5eaf2; border-radius: 12px; background: #fff; box-shadow: 0 3px 12px rgba(17,38,67,.045); }
+    .context h2 { margin: 0 0 4px; font-size: 15px; }
+    .context p { margin: 0; color: #64748b; font-size: 11px; }
+    .context-line { display: flex; align-items: flex-end; gap: 16px; height: 95px; margin-top: 16px; padding: 0 16px; border-bottom: 1px solid #e5eaf2; background: repeating-linear-gradient(to top, transparent 0, transparent 30px, #eef2f7 31px); }
+    .pair { display: flex; align-items: flex-end; gap: 5px; height: 100%; flex: 1; }
+    .pair i { display: block; width: 42%; border-radius: 3px 3px 0 0; background: #0d9488; }
+    .pair i+ i { background: #f07820; }
+    .grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+    .panel { min-width: 0; padding: 22px 24px; border: 1px solid #e5eaf2; border-radius: 12px; background: white; box-shadow: 0 3px 12px rgba(17,38,67,.045); }
+    .panel h2 { margin: 0 0 6px; font-size: 17px; }
+    .panel .sub { margin: 0; color: #64748b; font-size: 12px; }
+    .bars { display: grid; gap: 19px; padding: 32px 0 18px; }
+    .row { display: grid; grid-template-columns: minmax(105px,31%) minmax(80px,1fr) auto; align-items: center; gap: 12px; font-size: 12px; }
+    .label { display: grid; min-width: 0; gap: 4px; }
+    .label strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .label span { color: #64748b; font-size: 11px; }
+    .track { height: 20px; overflow: hidden; border-radius: 5px; background: #f1f5fb; }
+    .bar { height: 100%; border-radius: 5px; background: #1768c4; }
+    .row:hover .bar { background: #0b4f9c; }
+    .value { min-width: 32px; text-align: right; }
+    .valuation { display: flex; align-items: center; gap: 24px; min-height: 265px; }
+    .donut { display: grid; width: 210px; height: 210px; flex: 0 0 210px; place-items: center; border-radius: 50%; background: conic-gradient(#1768c4 0% 45%,#0d9488 45% 72%,#f59e0b 72% 88%,#6366f1 88% 100%); }
+    .center { display: flex; width: 67%; height: 67%; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 50%; background: white; text-align: center; box-shadow: 0 0 0 1px #e5eaf2; }
+    .center span { color: #64748b; font-size: 11px; }
+    .center strong { font-size: 17px; }
+    .legend { display: grid; flex: 1; gap: 14px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+    .legend li { display: grid; grid-template-columns: 10px minmax(50px,1fr) auto auto; align-items: center; gap: 7px; color: #475569; font-size: 11px; }
+    .legend i { width: 9px; height: 9px; border-radius: 50%; }
+    .legend strong { color: #0b1f33; }
+    .legend small { color: #64748b; }
+    @media(max-width:1100px) { .grid { grid-template-columns: 1fr; } }
+    @media(max-width:700px) { aside { display: none; } main { padding: 24px 16px; } .valuation { flex-direction: column; align-items: stretch; } .donut { align-self: center; } .panel { padding: 20px 16px; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside><div class="brand"><span class="mark">K</span>KhoFlow</div><div class="nav">▦ &nbsp; Tổng quan</div><div class="nav">▤ &nbsp; Quản lý hàng hóa</div><div class="nav active">▥ &nbsp; Thống kê & báo cáo</div><div class="nav">◷ &nbsp; Nhật ký thao tác</div></aside>
+    <main>
+      <div class="crumb">Kho hàng / Workspace</div>
+      <h1>Thống kê & báo cáo</h1>
+      <p class="intro">Theo dõi lượng hàng nhập, xuất và biến động tồn kho.</p>
+      <span class="sample">DỮ LIỆU MÔ PHỎNG · không lấy từ CSDL</span>
+      <div class="context"><h2>Biểu đồ thống kê nhập xuất kho</h2><p>Hai biểu đồ mới nằm ngay bên dưới biểu đồ hiện tại.</p><div class="context-line"><div class="pair"><i style="height:45%"></i><i style="height:29%"></i></div><div class="pair"><i style="height:68%"></i><i style="height:42%"></i></div><div class="pair"><i style="height:53%"></i><i style="height:57%"></i></div><div class="pair"><i style="height:82%"></i><i style="height:52%"></i></div><div class="pair"><i style="height:70%"></i><i style="height:38%"></i></div><div class="pair"><i style="height:91%"></i><i style="height:65%"></i></div><div class="pair"><i style="height:76%"></i><i style="height:48%"></i></div></div></div>
+      <div class="grid">
+        <section class="panel"><h2>Top sản phẩm xuất kho nhiều nhất</h2><p class="sub">08/11/2026 – 07/12/2026 · Top 5 theo số lượng xuất</p><div class="bars">
+          <div class="row" title="HH-001 · Bàn phím cơ: 320 sản phẩm"><div class="label"><strong>Bàn phím cơ</strong><span>HH-001</span></div><div class="track"><div class="bar" style="width:100%"></div></div><strong class="value">320</strong></div>
+          <div class="row" title="HH-002 · Chuột không dây: 248 sản phẩm"><div class="label"><strong>Chuột không dây</strong><span>HH-002</span></div><div class="track"><div class="bar" style="width:77.5%"></div></div><strong class="value">248</strong></div>
+          <div class="row" title="HH-003 · Tai nghe Bluetooth: 185 sản phẩm"><div class="label"><strong>Tai nghe Bluetooth</strong><span>HH-003</span></div><div class="track"><div class="bar" style="width:57.8%"></div></div><strong class="value">185</strong></div>
+          <div class="row" title="HH-004 · Giá đỡ laptop: 132 sản phẩm"><div class="label"><strong>Giá đỡ laptop</strong><span>HH-004</span></div><div class="track"><div class="bar" style="width:41.3%"></div></div><strong class="value">132</strong></div>
+          <div class="row" title="HH-005 · Hub USB-C: 96 sản phẩm"><div class="label"><strong>Hub USB-C</strong><span>HH-005</span></div><div class="track"><div class="bar" style="width:30%"></div></div><strong class="value">96</strong></div>
+        </div></section>
+        <section class="panel"><h2>Giá trị hàng tồn kho</h2><p class="sub">Theo danh mục · Tồn kho hiện tại</p><div class="valuation"><div class="donut"><div class="center"><span>Tổng giá trị</span><strong>800.000.000 ₫</strong></div></div><ul class="legend"><li><i style="background:#1768c4"></i><span>Thiết bị ngoại vi</span><strong>360.000.000 ₫</strong><small>45%</small></li><li><i style="background:#0d9488"></i><span>Phụ kiện máy tính</span><strong>216.000.000 ₫</strong><small>27%</small></li><li><i style="background:#f59e0b"></i><span>Thiết bị mạng</span><strong>128.000.000 ₫</strong><small>16%</small></li><li><i style="background:#6366f1"></i><span>Linh kiện</span><strong>96.000.000 ₫</strong><small>12%</small></li></ul></div></section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

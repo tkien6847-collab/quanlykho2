@@ -19,6 +19,8 @@ import type {
   WarehouseReport,
   ReportFilterResult,
   ReportChart,
+  TopOutboundReport,
+  InventoryValueReport,
   Category,
   StorageSlot,
 } from "../types";
@@ -326,6 +328,10 @@ function ReportsPage() {
   const [chartMode, setChartMode] = useState("7-ngay");
   const [chartDate, setChartDate] = useState(() => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10); });
   const [chart, setChart] = useState<ReportChart | null>(null);
+  const [topOutbound, setTopOutbound] = useState<TopOutboundReport | null>(null);
+  const [inventoryValue, setInventoryValue] = useState<InventoryValueReport | null>(null);
+  const [extraError, setExtraError] = useState("");
+  const [extraLoaded, setExtraLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
@@ -346,6 +352,16 @@ function ReportsPage() {
 
   useEffect(() => { void apiRequest<Category[]>("/api/danh-muc").then(setCategories).catch(() => setCategories([])); }, []);
 
+  useEffect(() => {
+    void Promise.allSettled([
+      apiRequest<TopOutboundReport>("/api/thong-ke/top-san-pham-xuat").then(setTopOutbound),
+      apiRequest<InventoryValueReport>("/api/thong-ke/gia-tri-ton-kho").then(setInventoryValue),
+    ]).then(results => {
+      if (results.some(result => result.status === "rejected")) setExtraError("Không thể tải một số biểu đồ báo cáo.");
+      setExtraLoaded(true);
+    });
+  }, []);
+
   const searchReport = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSearching(true);
@@ -359,7 +375,16 @@ function ReportsPage() {
       params.set("denNgay", `${filter.thang}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`);
     }
     if (filter.maDM) params.set("maDM", filter.maDM);
-    try { setApplied(await apiRequest<ReportFilterResult>(`/api/thong-ke/bao-cao?${params.toString()}`)); }
+    try {
+      setApplied(await apiRequest<ReportFilterResult>(`/api/thong-ke/bao-cao?${params.toString()}`));
+      try {
+        setTopOutbound(await apiRequest<TopOutboundReport>(`/api/thong-ke/top-san-pham-xuat?${params.toString()}`));
+        setExtraError("");
+      } catch {
+        setTopOutbound(null);
+        setExtraError("Không thể tải Top sản phẩm xuất kho.");
+      }
+    }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Không thể lọc báo cáo."); }
     finally { setSearching(false); }
   };
@@ -393,7 +418,7 @@ function ReportsPage() {
         <label className="field"><span>Từ ngày</span><input type="date" value={filter.tuNgay} disabled={Boolean(filter.thang)} onChange={event => setFilter(current => ({ ...current, tuNgay: event.target.value, thang: "" }))} /></label>
         <label className="field"><span>Đến ngày</span><input type="date" value={filter.denNgay} disabled={Boolean(filter.thang)} onChange={event => setFilter(current => ({ ...current, denNgay: event.target.value, thang: "" }))} /></label>
         <label className="field"><span>Tên danh mục</span><select value={filter.maDM} onChange={event => setFilter(current => ({ ...current, maDM: event.target.value }))}><option value="">Tất cả danh mục</option>{categories.map(category => <option key={category.maDM} value={category.maDM}>{category.tenDM}</option>)}</select></label>
-        <div className="report-filter-actions"><button className="button button-primary" type="submit" disabled={searching}>{searching ? "Đang tìm..." : "Tìm kiếm"}</button><button className="button button-secondary" type="button" onClick={() => { setFilter({ tuNgay: "", denNgay: "", thang: "", maDM: "" }); setApplied(null); }}>Xóa bộ lọc</button></div>
+        <div className="report-filter-actions"><button className="button button-primary" type="submit" disabled={searching}>{searching ? "Đang tìm..." : "Tìm kiếm"}</button><button className="button button-secondary" type="button" onClick={() => { setFilter({ tuNgay: "", denNgay: "", thang: "", maDM: "" }); setApplied(null); void apiRequest<TopOutboundReport>("/api/thong-ke/top-san-pham-xuat").then(setTopOutbound).catch(() => setExtraError("Không thể tải Top sản phẩm xuất.")); }}>Xóa bộ lọc</button></div>
       </form>
       {loading ? <div className="loading-state">Đang tải thống kê...</div> : <>
         <div className="report-grid report-grid-two-rows">
@@ -407,11 +432,51 @@ function ReportsPage() {
     </section>
     <section className="panel data-panel report-chart-panel">
       <div className="panel-heading"><div><h2>Biểu đồ thống kê nhập xuất kho</h2><p>So sánh lượng nhập, xuất và tồn kho lũy kế.</p></div></div>
-      <div className="report-chart-toolbar"><div className="report-period-buttons">{[["ngay", "Ngày"], ["7-ngay", "7 ngày"], ["30-ngay", "30 ngày"], ["12-thang", "12 tháng"]].map(([mode, label]) => <button type="button" key={mode} className={`button ${chartMode === mode ? "button-primary" : "button-secondary"}`} onClick={() => setChartMode(mode)}>{label}</button>)}</div>{chartMode === "ngay" && <label className="field"><span>Chọn ngày</span><input type="date" value={chartDate} onChange={event => setChartDate(event.target.value)} /></label>}</div>
+      <div className="report-chart-toolbar"><div className="report-period-buttons">{[["ngay", "Ngày"], ["7-ngay", "7 ngày gần nhất"], ["30-ngay", "30 ngày gần nhất"], ["12-thang", "12 tháng từ hiện tại"]].map(([mode, label]) => <button type="button" key={mode} className={`button ${chartMode === mode ? "button-primary" : "button-secondary"}`} onClick={() => setChartMode(mode)}>{label}</button>)}</div>{chartMode === "ngay" && <label className="field"><span>Chọn ngày</span><input type="date" value={chartDate} onChange={event => setChartDate(event.target.value)} /></label>}</div>
       {chart?.moc.length ? <ReportChartView chart={chart} /> : <div className="loading-state">Đang tải biểu đồ...</div>}
       <div className="report-chart-legend"><span><i className="legend-in"/>Nhập kho</span><span><i className="legend-out"/>Xuất kho</span><span><i className="legend-stock"/>Tồn kho lũy kế</span></div>
     </section>
+    {extraError && <div className="alert alert-error" role="alert">{extraError}</div>}
+    <div className="report-insight-grid">
+      <section className="panel data-panel report-insight-panel">
+        <div className="panel-heading"><div><h2>Top sản phẩm xuất kho nhiều nhất</h2><p>{topOutbound ? `${topOutbound.tuNgay} – ${topOutbound.denNgay} · Top 5 theo số lượng xuất` : "30 ngày gần nhất · Top 5 theo số lượng xuất"}</p></div></div>
+        {topOutbound === null ? <div className="report-insight-empty">{extraLoaded ? "Không thể tải dữ liệu sản phẩm xuất kho." : "Đang tải biểu đồ..."}</div> : topOutbound.sanPham.length === 0 ? <div className="report-insight-empty">Không có sản phẩm xuất kho trong khoảng thời gian này.</div> : <TopOutboundChart report={topOutbound} />}
+      </section>
+      <section className="panel data-panel report-insight-panel">
+        <div className="panel-heading"><div><h2>Giá trị hàng tồn kho</h2><p>Theo danh mục · Tồn kho hiện tại</p></div></div>
+        {inventoryValue === null ? <div className="report-insight-empty">{extraLoaded ? "Không thể tải giá trị hàng tồn kho." : "Đang tải biểu đồ..."}</div> : inventoryValue.theoDanhMuc.length === 0 ? <div className="report-insight-empty">Chưa có hàng tồn kho được định giá.</div> : <InventoryValueChart report={inventoryValue} />}
+        {inventoryValue && inventoryValue.soLuongChuaCoGiaVon > 0 && <p className="report-cost-note">{formatQuantity(inventoryValue.soLuongChuaCoGiaVon)} đơn vị tồn chưa có giá vốn, chưa tính vào tổng giá trị.</p>}
+      </section>
+    </div>
   </section>;
+}
+
+function TopOutboundChart({ report }: { report: TopOutboundReport }) {
+  const max = Math.max(...report.sanPham.map(item => item.soLuongXuat));
+  return <div className="report-top-bars" role="img" aria-label="Top 5 sản phẩm xuất kho theo số lượng">
+    {report.sanPham.map(item => <div className="report-top-row" key={item.maHH} title={`${item.maHH} · ${item.tenHH}: ${new Intl.NumberFormat("vi-VN").format(item.soLuongXuat)} sản phẩm`}>
+      <div className="report-top-label"><strong>{item.tenHH}</strong><span>{item.maHH}</span></div>
+      <div className="report-top-track"><div className="report-top-bar" style={{ width: `${Math.max(3, item.soLuongXuat / max * 100)}%` }} /></div>
+      <strong className="report-top-value">{new Intl.NumberFormat("vi-VN").format(item.soLuongXuat)}</strong>
+    </div>)}
+  </div>;
+}
+
+function InventoryValueChart({ report }: { report: InventoryValueReport }) {
+  const colors = ["#1768c4", "#0d9488", "#f59e0b", "#6366f1", "#ec4899", "#64748b"];
+  const money = (value: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value);
+  let progress = 0;
+  const stops = report.theoDanhMuc.map((item, index) => {
+    const start = progress;
+    progress += item.giaTri / report.tongGiaTri * 100;
+    return `${colors[index % colors.length]} ${start}% ${progress}%`;
+  });
+  return <div className="report-value-layout">
+    <div className="report-doughnut" role="img" aria-label={`Tổng giá trị hàng tồn kho ${money(report.tongGiaTri)}`} style={{ background: `conic-gradient(${stops.join(", ")})` }}>
+      <div className="report-doughnut-center"><span>Tổng giá trị</span><strong>{money(report.tongGiaTri)}</strong></div>
+    </div>
+    <ul className="report-value-legend">{report.theoDanhMuc.map((item, index) => <li key={item.maDM} title={`${item.tenDM}: ${money(item.giaTri)}`}><i style={{ background: colors[index % colors.length] }} /><span>{item.tenDM}</span><strong>{money(item.giaTri)}</strong><small>{new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(item.giaTri / report.tongGiaTri * 100)}%</small></li>)}</ul>
+  </div>;
 }
 
 function ManageInboundOutboundPage() {
@@ -589,18 +654,18 @@ function slotProductsCount(products: Product[], code: string) {
 }
 
 function ReportChartView({ chart }: { chart: ReportChart }) {
-  const width = 900, height = 300, left = 48, right = 20, top = 20, bottom = 44;
+  const width = Math.max(900, chart.moc.length * 47), height = 300, left = 48, right = 20, top = 20, bottom = 44;
   const max = Math.max(1, ...chart.moc.flatMap(point => [point.soLuongNhap, point.soLuongXuat]));
   const cumulative = chart.moc.map(point => point.tonKhoLuyKe);
-  const stockMax = Math.max(max, ...cumulative.map(value => Math.max(value, 0)), 1);
+  const stockMax = Math.max(max, ...cumulative.map(value => Math.max(value ?? 0, 0)), 1);
   const plotWidth = width - left - right, plotHeight = height - top - bottom;
   const slot = plotWidth / chart.moc.length, barWidth = Math.min(30, slot * .3);
   const y = (value: number, scale = max) => top + plotHeight - (Math.max(0, value) / scale) * plotHeight;
-  const points = chart.moc.map((_, index) => `${left + slot * index + slot / 2},${y(cumulative[index], stockMax)}`).join(" ");
-  return <div className="report-chart-scroll"><svg className="report-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Biểu đồ số lượng hàng nhập, xuất và tồn kho lũy kế">
+  const points = chart.moc.flatMap((_, index) => cumulative[index] === null ? [] : [`${left + slot * index + slot / 2},${y(cumulative[index]!, stockMax)}`]).join(" ");
+  return <div className="report-chart-scroll"><svg className="report-chart" style={{ minWidth: width }} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Biểu đồ số lượng hàng nhập, xuất và tồn kho lũy kế">
     {[0, .25, .5, .75, 1].map(step => <g key={step}><line x1={left} x2={width - right} y1={top + plotHeight * step} y2={top + plotHeight * step} className="chart-grid-line"/><text x={left - 9} y={top + plotHeight * step + 4} textAnchor="end" className="chart-axis-label">{Math.round(max * (1 - step)).toLocaleString("vi-VN")}</text></g>)}
     {chart.moc.map((point, index) => { const center = left + slot * index + slot / 2; return <g key={point.ngay + index}><rect x={center - barWidth - 2} y={y(point.soLuongNhap)} width={barWidth} height={Math.max(0, top + plotHeight - y(point.soLuongNhap))} rx="4" className="chart-in-bar"><title>{point.nhan}: Nhập {point.soLuongNhap}</title></rect><rect x={center + 2} y={y(point.soLuongXuat)} width={barWidth} height={Math.max(0, top + plotHeight - y(point.soLuongXuat))} rx="4" className="chart-out-bar"><title>{point.nhan}: Xuất {point.soLuongXuat}</title></rect><text x={center} y={height - 15} textAnchor="middle" className="chart-axis-label">{point.nhan}</text></g>; })}
-    <polyline points={points} fill="none" className="chart-stock-line"/>{chart.moc.map((_, index) => { const center = left + slot * index + slot / 2; return <circle key={`dot-${chart.moc[index].ngay}-${index}`} cx={center} cy={y(cumulative[index], stockMax)} r="3" className="chart-stock-dot"><title>{chart.moc[index].nhan}: Tồn lũy kế {cumulative[index]}</title></circle>; })}
+    <polyline points={points} fill="none" className="chart-stock-line"/>{chart.moc.map((_, index) => { const center = left + slot * index + slot / 2; const value = cumulative[index]; return value === null ? null : <circle key={`dot-${chart.moc[index].ngay}-${index}`} cx={center} cy={y(value, stockMax)} r="3" className="chart-stock-dot"><title>{chart.moc[index].nhan}: Tồn lũy kế {value}</title></circle>; })}
   </svg></div>;
 }
 

@@ -40,7 +40,8 @@ private String secretKey;
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return HttpMethod.POST.matches(request.getMethod())
-                && "/api/auth/login".equals(request.getServletPath());
+                && ("/api/auth/login".equals(request.getServletPath())
+                || "/api/auth/forgot-password".equals(request.getServletPath()));
     }
 
     @Override

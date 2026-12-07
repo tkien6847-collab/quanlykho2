@@ -11,7 +11,8 @@ export class ApiError extends Error {
 
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
-  const token = path === "/api/auth/login" ? null : sessionStorage.getItem("accessToken");
+  const isPublicAuthRequest = path === "/api/auth/login" || path === "/api/auth/forgot-password";
+  const token = isPublicAuthRequest ? null : sessionStorage.getItem("accessToken");
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
