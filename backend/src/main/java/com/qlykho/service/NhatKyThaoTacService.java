@@ -113,7 +113,7 @@ public class NhatKyThaoTacService {
                 normalizedAction,
                 start,
                 endExclusive,
-                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "thoiGian"))
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "thoiGian", "id"))
         );
         return new NhatKyThaoTacPageResponse(
                 result.getContent(),

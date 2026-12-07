@@ -10,8 +10,10 @@ backend/target/
 **/.env.*
 !**/.env.example
 
-# IDE and OS files
-.idea/workspace.xml
+# IDE, local tools and OS files
+.idea/
+.postman/
+.m2/
 .vscode/*.log
 Thumbs.db
 .DS_Store

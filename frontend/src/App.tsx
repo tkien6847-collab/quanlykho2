@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import Footer from "./layout/Footer";
 import Header from "./layout/Header";
 import Sidebar, { getNavigation } from "./layout/Sidebar";
-import LoginPage from "./components/LoginPage";
+import LoginPage from "./pages/LoginPage";
 import ChangePasswordDialog from "./components/ChangePasswordDialog";
-import Workspace from "./components/Workspace";
+import Workspace from "./pages/Workspace";
 import { apiRequest } from "./services/api";
 import type { AuthUser, LoginResponse, PageId, Role } from "./types";
 

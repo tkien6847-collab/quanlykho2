@@ -538,6 +538,10 @@ td { font-size: 11px; }
 .status-inactive { color: #a84949; background: #fff0f0; }
 .account-list-panel .pagination { justify-content: flex-end; }
 .account-list-panel .pagination span { margin-right: auto; }
+.audit-pagination { flex-wrap: wrap; }
+.audit-pagination nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.audit-pagination .audit-page-button { min-width: 34px; padding: 0 8px; }
+.audit-pagination .audit-page-current { border-color: #1768c4; color: #1768c4; background: #eaf3ff; }
 @media (max-width: 760px) { .account-toolbar,.account-tools { align-items: stretch; flex-direction: column; } .account-search,.account-filter-select { width: 100%; } }
 @media (max-width: 760px) { .audit-toolbar { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 500px) { .audit-toolbar { grid-template-columns: 1fr; } .audit-detail-summary { grid-template-columns: 1fr; } .audit-detail-modal { padding: 16px; } }
