@@ -78,11 +78,12 @@ export default function Sidebar({ role, activePage, isOpen, onNavigate, onClose 
         </nav>
         <div className="sidebar-bottom">
           <div className="support-card">
-            <span className="support-icon">?</span>
-            <strong>Cần hỗ trợ?</strong>
-            <span>Liên hệ quản trị hệ thống</span>
+            <span className="support-title">Hỗ trợ kỹ thuật</span>
+            <a className="support-link" href="https://zalo.me/0974757490" target="_blank" rel="noopener noreferrer" aria-label="Liên hệ hỗ trợ kỹ thuật qua Zalo">
+              <span className="support-link-icon" aria-hidden="true">✉</span>
+              <span>Zalo Admin: 0974.757.490</span>
+            </a>
           </div>
-          <div className="sidebar-version">KhoFlow <span>Phiên bản giao diện</span></div>
         </div>
       </aside>
     </>

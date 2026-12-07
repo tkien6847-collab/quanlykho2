@@ -190,9 +190,16 @@ function AccountsPage() {
                 <td><div>SĐT: {account.soDienThoai || "—"}</div><div>Email: {account.email || "—"}</div></td>
                 <td><span className={account.trangThai === "Hoạt động" ? "status-active" : "status-inactive"}>{account.trangThai}</span></td>
                 <td>
-                  <button className="button button-secondary account-action-button" onClick={() => void toggle(account)}>
-                    {account.trangThai === "Hoạt động" ? "Ngừng hoạt động" : "Kích hoạt"}
-                  </button>
+                  <span title={account.trangThai === "Hoạt động" && matchesAccountRoleFilter(account.tenVaiTro, "admin")
+                    ? "Đổi vai trò admin trước khi ngừng hoạt động tài khoản." : undefined}>
+                    <button
+                      className="button button-secondary account-action-button"
+                      disabled={account.trangThai === "Hoạt động" && matchesAccountRoleFilter(account.tenVaiTro, "admin")}
+                      onClick={() => void toggle(account)}
+                    >
+                      {account.trangThai === "Hoạt động" ? "Ngừng hoạt động" : "Kích hoạt"}
+                    </button>
+                  </span>
                 </td>
               </tr>
             ))}

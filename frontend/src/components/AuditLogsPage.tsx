@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { apiRequest } from "../services/api";
 import type { AuditLog, AuditLogPage } from "../types";
 
@@ -18,6 +18,12 @@ const actions = [
   ["DOI_TRANG_THAI", "Đổi trạng thái"],
   ["DOI_VAI_TRO", "Đổi vai trò"],
 ] as const;
+const moduleActions: Record<(typeof modules)[number][0], readonly (typeof actions)[number][0][]> = {
+  TAI_KHOAN: ["THEM_MOI", "DOI_VAI_TRO", "DOI_TRANG_THAI", "XOA"],
+  HANG_HOA: ["THEM_MOI", "CAP_NHAT", "XOA"],
+  PHIEU_NHAP: ["THEM_MOI", "CAP_NHAT", "DOI_TRANG_THAI"],
+  PHIEU_XUAT: ["THEM_MOI", "CAP_NHAT", "DOI_TRANG_THAI"],
+};
 
 function localDate(date: Date) {
   const year = date.getFullYear();
@@ -139,18 +145,29 @@ export default function AuditLogsPage() {
             <input
               type="search"
               aria-label="Tìm trong nhật ký thao tác"
-              placeholder="Tìm người thực hiện, bản ghi, chi tiết"
+              placeholder="Tìm người thực hiện, chi tiết"
               value={keyword}
               onChange={(event) => changeFilter(() => setKeyword(event.target.value))}
             />
           </label>
-          <select aria-label="Lọc theo phân hệ" value={moduleFilter} onChange={(event) => changeFilter(() => setModuleFilter(event.target.value))}>
-            <option value="">Tất cả phân hệ</option>
-            {modules.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          </select>
-          <select aria-label="Lọc theo hành động" value={actionFilter} onChange={(event) => changeFilter(() => setActionFilter(event.target.value))}>
-            <option value="">Tất cả hành động</option>
-            {actions.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+          <select
+            aria-label="Lọc theo phân hệ và thao tác"
+            value={moduleFilter ? (actionFilter ? `action:${moduleFilter}:${actionFilter}` : `module:${moduleFilter}`) : ""}
+            onChange={(event) => changeFilter(() => {
+              const [, moduleCode = "", actionCode = ""] = event.target.value.split(":");
+              setModuleFilter(moduleCode);
+              setActionFilter(actionCode);
+            })}
+          >
+            <option value="">Tất cả hoạt động</option>
+            {modules.map(([code, label]) => (
+              <Fragment key={code}>
+                <option value={`module:${code}`}>{label}</option>
+                {moduleActions[code].map((action) => (
+                  <option key={action} value={`action:${code}:${action}`}>{`\u00a0\u00a0\u00a0${actionLabel(action)}`}</option>
+                ))}
+              </Fragment>
+            ))}
           </select>
           <select aria-label="Lọc theo khoảng thời gian" value={period} onChange={(event) => changeFilter(() => setPeriod(event.target.value as PeriodFilter))}>
             <option value="all">Tất cả thời gian</option>
@@ -170,7 +187,6 @@ export default function AuditLogsPage() {
                     <th>Thời gian</th>
                     <th>Người thực hiện</th>
                     <th>Phân hệ &amp; hành động</th>
-                    <th>Bản ghi tác động</th>
                     <th>Chi tiết</th>
                     <th>Thao tác</th>
                   </tr>
@@ -194,7 +210,6 @@ export default function AuditLogsPage() {
                             <span className={`audit-action-badge ${actionTone(log.hanhDong)}`}>{actionLabel(log.hanhDong)}</span>
                           </div>
                         </td>
-                        <td>{log.banGhiTacDong}</td>
                         <td>{log.chiTiet}</td>
                         <td>
                           {hasDetails && (
@@ -227,7 +242,7 @@ export default function AuditLogsPage() {
         }}>
           <section className="panel audit-detail-modal" role="dialog" aria-modal="true" aria-labelledby="audit-detail-title">
             <div className="panel-heading">
-              <div><h2 id="audit-detail-title">Chi tiết thao tác</h2><p>{selectedLog.banGhiTacDong}</p></div>
+              <div><h2 id="audit-detail-title">Chi tiết thao tác</h2></div>
               <button type="button" className="text-button" onClick={() => setSelectedLog(null)}>Đóng</button>
             </div>
             <dl className="audit-detail-summary">

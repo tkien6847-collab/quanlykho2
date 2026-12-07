@@ -255,6 +255,13 @@ public class TaiKhoanService {
         if (account.getTenDangNhap().equals(currentUsername) && TaiKhoan.NGUNG_HOAT_DONG.equals(trangThai)) {
             throw new IllegalArgumentException("Không thể ngừng hoạt động tài khoản đang đăng nhập.");
         }
+        if (TaiKhoan.NGUNG_HOAT_DONG.equals(trangThai)
+                && vaiTroRepository.findById(account.getMaVaiTro())
+                        .map(VaiTro::getTenVaiTro)
+                        .map(AccountRole::fromName)
+                        .orElse(AccountRole.UNKNOWN) == AccountRole.ADMIN) {
+            throw new IllegalArgumentException("Cần đổi vai trò admin trước khi ngừng hoạt động tài khoản.");
+        }
         String oldStatus = account.getTrangThai();
         account.setTrangThai(trangThai);
         TaiKhoanResponse response = toResponse(taiKhoanRepository.save(account));
