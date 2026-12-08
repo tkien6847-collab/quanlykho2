@@ -4,6 +4,7 @@ import com.qlykho.dto.TaiKhoanResponse;
 import com.qlykho.dto.QuenMatKhauRequest;
 import com.qlykho.dto.TaoTaiKhoanQuanLyRequest;
 import com.qlykho.dto.TaoTaiKhoanNhanVienRequest;
+import com.qlykho.dto.TaoTaiKhoanTheoVaiTroRequest;
 import com.qlykho.dto.TaoTaiKhoanRequest;
 import com.qlykho.entity.NhanVien;
 import com.qlykho.entity.TaiKhoan;
@@ -65,6 +66,18 @@ public class TaiKhoanService {
     }
 
     @Transactional
+    public TaiKhoanResponse taoTaiKhoanTheoVaiTro(TaoTaiKhoanTheoVaiTroRequest request) {
+        validateNewAccount(request == null ? null : request.hoTen(), request == null ? null : request.tenDangNhap(),
+                request == null ? null : request.email(), request == null ? null : request.soDienThoai());
+        String roleName = switch (request.vaiTro() == null ? "" : request.vaiTro()) {
+            case "Nhân viên" -> "Nhân viên";
+            case "Quản lý" -> "Quản lý";
+            default -> throw new IllegalArgumentException("Vui lòng chọn vai trò Nhân viên hoặc Quản lý.");
+        };
+        return createAccount(request.tenDangNhap(), request.hoTen(), request.email(), request.soDienThoai(), roleName, null);
+    }
+
+    @Transactional
     public TaiKhoanResponse taoTaiKhoanQuanLy(TaoTaiKhoanQuanLyRequest request) {
         validateNewAccount(request == null ? null : request.hoTen(), request == null ? null : request.tenDangNhap(),
                 request == null ? null : request.email(), request == null ? null : request.soDienThoai());
@@ -86,6 +99,11 @@ public class TaiKhoanService {
             String roleName,
             Integer existingEmployeeId
     ) {
+        username = username.strip();
+        fullName = fullName.strip();
+        email = email.strip();
+        phone = normalizePhone(phone);
+
         if (taiKhoanRepository.existsByTenDangNhap(username)) {
             throw new IllegalArgumentException("Tên đăng nhập đã tồn tại.");
         }
@@ -151,15 +169,21 @@ public class TaiKhoanService {
         if (isBlank(fullName) || isBlank(username) || isBlank(email) || isBlank(phone)) {
             throw new IllegalArgumentException("Họ tên, tên đăng nhập, email và số điện thoại là bắt buộc.");
         }
-        if (fullName.strip().length() > 50 || username.length() > 50 || email.strip().length() > 100 || phone.strip().length() > 20) {
+        String normalizedPhone = normalizePhone(phone);
+        if (fullName.strip().length() > 50 || username.strip().length() > 50
+                || email.strip().length() > 100 || normalizedPhone.length() > 20) {
             throw new IllegalArgumentException("Thông tin tài khoản vượt quá độ dài cho phép.");
         }
         if (!EMAIL.matcher(email.strip()).matches()) {
             throw new IllegalArgumentException("Email không hợp lệ.");
         }
-        if (!PHONE.matcher(phone.strip()).matches()) {
+        if (!PHONE.matcher(normalizedPhone).matches()) {
             throw new IllegalArgumentException("Số điện thoại không hợp lệ.");
         }
+    }
+
+    private String normalizePhone(String phone) {
+        return isBlank(phone) ? "" : phone.strip().replaceAll("[^0-9+]", "");
     }
 
     private String randomPassword() {

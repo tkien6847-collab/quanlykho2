@@ -16,10 +16,13 @@ final class MaHangHoa {
         if (supplied == null || supplied.isBlank()) {
             String group = initials(category);
             String item = initials(name);
+            if (group.isEmpty()) {
+                throw new IllegalArgumentException("Tên danh mục không có chữ cái để tự sinh mã. Vui lòng nhập mã hàng hóa.");
+            }
             if (item.isEmpty()) {
                 throw new IllegalArgumentException("Tên hàng hóa không có chữ cái để tự sinh mã. Vui lòng nhập mã hàng hóa.");
             }
-            code = "SP-" + (group.isEmpty() ? "K" : group) + "-" + item;
+            code = group + "-" + item;
         } else {
             code = Normalizer.normalize(supplied.strip(), Normalizer.Form.NFC);
         }

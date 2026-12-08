@@ -46,6 +46,14 @@ test("GRN, correction, putaway, pick list, concurrent posting and NXT", async ()
     api("PATCH",path+"/"+id+"/trang-thai",{trangThai:status,lyDo},token,expected);
   const post = (path, body) => api("POST",path,body,staff);
   const line = (maLo, soLuongNhap, hanSuDung, tinhTrang = "Đạt") => ({maHH,maLo,soLuongNhap,donGiaNhap:100,hanSuDung,tinhTrang});
+  const cancelledReceipt = await post("phieu-nhap",{loai:"Nhà cung cấp",maNCC,ngayNhap:date,chiTiet:[line("cancelled",3,null)]});
+  await post("phieu-nhap/"+cancelledReceipt.maPN+"/gui-duyet");
+  await decision("phieu-nhap",cancelledReceipt.maPN,"Đã hủy",accountant,200);
+  const returnedReceipt = await api("GET","chi-tiet-phieu-nhap/"+cancelledReceipt.maPN,undefined,staff);
+  assert.equal(returnedReceipt.phieuNhap.trangThai,"Đã hủy");
+  assert.equal(returnedReceipt.phieuNhap.lyDoTra,null);
+  assert.equal(await stock(),0);
+  await api("PUT","phieu-nhap/"+cancelledReceipt.maPN,{loai:"Nhà cung cấp",maNCC,ngayNhap:date,chiTiet:[line("cancelled",3,null)]},staff,400);
   const receipt = {loai:"Nhà cung cấp",maNCC,ngayNhap:date,chiTiet:[
     line("late",10,"2099-06-01"),line("soon",6,"2099-01-01"),line("blocked",8,null,"Hư hỏng"),line("expired",2,"2000-01-01"),
   ]};
@@ -71,6 +79,13 @@ test("GRN, correction, putaway, pick list, concurrent posting and NXT", async ()
   async function count(id, rows, offset = 0) {
     return post("phieu-xuat/"+id+"/gui-duyet",{chiTiet:rows.map(p => ({id:p.id,thucLay:p.canLay+offset}))});
   }
+  const cancelledIssue = (await post("phieu-xuat",issue)).maPX;
+  await count(cancelledIssue,await pick(cancelledIssue));
+  await decision("phieu-xuat",cancelledIssue,"Đã hủy",accountant,200,"Sai số lượng");
+  const returnedIssue = await api("GET","chi-tiet-phieu-xuat/"+cancelledIssue,undefined,staff);
+  assert.equal(returnedIssue.phieuXuat.trangThai,"Đã hủy");
+  assert.equal(returnedIssue.phieuXuat.lyDoTra,"Sai số lượng");
+  assert.equal(await stock(),26);
   const a = (await post("phieu-xuat",issue)).maPX;
   const b = (await post("phieu-xuat",issue)).maPX;
   const planned = await pick(a);

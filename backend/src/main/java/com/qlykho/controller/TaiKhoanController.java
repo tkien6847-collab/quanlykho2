@@ -5,6 +5,7 @@ import com.qlykho.dto.CapNhatVaiTroRequest;
 import com.qlykho.dto.TaiKhoanResponse;
 import com.qlykho.dto.TaoTaiKhoanQuanLyRequest;
 import com.qlykho.dto.TaoTaiKhoanNhanVienRequest;
+import com.qlykho.dto.TaoTaiKhoanTheoVaiTroRequest;
 import com.qlykho.service.TaiKhoanService;
 import com.qlykho.entity.VaiTro;
 import com.qlykho.security.AccountRole;
@@ -45,6 +46,11 @@ public class TaiKhoanController {
     @GetMapping
     public List<TaiKhoanResponse> layDanhSachTaiKhoan() {
         return taiKhoanService.layDanhSachTaiKhoan();
+    }
+
+    @PostMapping
+    public ResponseEntity<TaiKhoanResponse> taoTaiKhoan(@RequestBody TaoTaiKhoanTheoVaiTroRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(taiKhoanService.taoTaiKhoanTheoVaiTro(request));
     }
 
     @PostMapping("/quan-ly")

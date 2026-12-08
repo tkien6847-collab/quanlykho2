@@ -105,9 +105,11 @@ public class PhieuNhapService {
         PhieuNhap receipt = lock(id);
         require(CHO.equals(receipt.getTrangThai()), "Phiếu không ở trạng thái chờ duyệt.");
         String oldStatus = receipt.getTrangThai();
-        if (TRA.equals(decision.trangThai())) {
+        if (TRA.equals(decision.trangThai()) || DA_HUY.equals(decision.trangThai())) {
             receipt.setLyDoTra(reason(decision.lyDo()));
-            receipt.setTrangThai(TRA);
+            receipt.setTrangThai(decision.trangThai());
+            receipt.setNguoiDuyet(reviewer);
+            receipt.setLucDuyet(LocalDateTime.now(MUI_GIO));
         } else {
             require(DUYET.equals(decision.trangThai()), "Quyết định duyệt không hợp lệ.");
             ledger.receive(receipt, details.findByMaPNOrderByMaDong(id));

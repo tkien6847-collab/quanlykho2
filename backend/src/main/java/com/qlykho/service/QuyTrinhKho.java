@@ -14,7 +14,7 @@ import java.util.Set;
 @Component
 class QuyTrinhKho {
     static final String TAM = "Tạm", DANG_LAY = "Đang lấy hàng", CHO = "Chờ duyệt",
-            TRA = "Trả lại", DUYET = "Đã duyệt";
+            TRA = "Trả lại", DUYET = "Đã duyệt", DA_HUY = "Đã hủy";
     static final String NCC = "Nhà cung cấp", KH_TRA = "Khách trả", CHUYEN = "Chuyển kho",
             BAN = "Xuất bán", TRA_NCC = "Trả nhà cung cấp", HUY = "Xuất hủy";
     static final String DAT = "Đạt", LOI = "Lỗi", HONG = "Hư hỏng";
@@ -53,7 +53,8 @@ class QuyTrinhKho {
     }
 
     static String reason(String reason) {
-        requireText(reason, 200, "Cần ghi lý do trả phiếu (tối đa 200 ký tự).");
+        if (reason == null || reason.isBlank()) return null;
+        require(reason.strip().length() <= 200, "Lý do từ chối không được vượt quá 200 ký tự.");
         return reason.strip();
     }
 

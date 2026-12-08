@@ -127,9 +127,11 @@ public class PhieuXuatService {
         PhieuXuat issue = lock(id);
         require(CHO.equals(issue.getTrangThai()), "Phiếu không ở trạng thái chờ duyệt.");
         String oldStatus = issue.getTrangThai();
-        if (TRA.equals(decision.trangThai())) {
+        if (TRA.equals(decision.trangThai()) || DA_HUY.equals(decision.trangThai())) {
             issue.setLyDoTra(reason(decision.lyDo()));
-            issue.setTrangThai(TRA);
+            issue.setTrangThai(decision.trangThai());
+            issue.setNguoiDuyet(reviewer);
+            issue.setLucDuyet(LocalDateTime.now(MUI_GIO));
         } else {
             require(DUYET.equals(decision.trangThai()), "Quyết định duyệt không hợp lệ.");
             ledger.issue(issue);

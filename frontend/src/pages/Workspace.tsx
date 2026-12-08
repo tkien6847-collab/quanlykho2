@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { apiRequest } from "../services/api";
 import CategoryPage from "./CategoryPage";
 import AuditLogsPage from "./AuditLogsPage";
-import DirectoryList, { type DirectoryConfig, type DirectoryField } from "../components/DirectoryList";
+import DirectoryList, { type DirectoryConfig } from "../components/DirectoryList";
 import DocumentPage from "./DocumentPage";
 import ProfilePage from "./ProfilePage";
 import { normalizeSearch } from "../utils/search";
@@ -10,7 +10,6 @@ import type {
   Account,
   CategoryOption,
   Customer,
-  Employee,
   StockLot,
   PageId,
   Product,
@@ -54,7 +53,7 @@ function EmptyState({ message }: { message: string }) {
   );
 }
 
-const emptyManagerAccount = { hoTen: "", tenDangNhap: "", email: "", soDienThoai: "" };
+const emptyNewAccount = { hoTen: "", tenDangNhap: "", email: "", soDienThoai: "", vaiTro: "" };
 const accountsPerPage = 7;
 type AccountRoleFilter = "all" | "admin" | "manager" | "employee";
 
@@ -79,21 +78,21 @@ function AccountsPage() {
   const [roleFilter, setRoleFilter] = useState<AccountRoleFilter>("all");
   const [statusFilter, setStatusFilter] = useState("");
   const [roles, setRoles] = useState<{maVaiTro: number; tenVaiTro: string}[]>([]);
-  const [managerOpen, setManagerOpen] = useState(false);
-  const [manager, setManager] = useState(emptyManagerAccount);
-  const [managerError, setManagerError] = useState("");
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [newAccount, setNewAccount] = useState(emptyNewAccount);
+  const [accountError, setAccountError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const openManagerForm = () => {
-    setManager(emptyManagerAccount);
-    setManagerError("");
-    setManagerOpen(true);
+  const openAccountForm = () => {
+    setNewAccount(emptyNewAccount);
+    setAccountError("");
+    setAccountOpen(true);
   };
 
-  const closeManagerForm = () => {
-    setManagerOpen(false);
-    setManager(emptyManagerAccount);
-    setManagerError("");
+  const closeAccountForm = () => {
+    setAccountOpen(false);
+    setNewAccount(emptyNewAccount);
+    setAccountError("");
   };
   const load = useCallback(async () => {
     setLoading(true);
@@ -126,18 +125,19 @@ function AccountsPage() {
   const rows = filtered.slice(firstRow, firstRow + accountsPerPage);
   const saveRole=async(a:Account)=>{const selectedRole=Number(roleValues[a.maTK]);if(!roles.some((role)=>role.maVaiTro===selectedRole))return;try{await apiRequest('/api/tai-khoan/'+a.maTK+'/vai-tro',{method:'PATCH',body:JSON.stringify({maVaiTro:selectedRole})});setNotice('Đã cập nhật vai trò.');await load();}catch(e){setError(e instanceof Error?e.message:'Không cập nhật được vai trò.');}};
   const toggle=async(a:Account)=>{const trangThai=a.trangThai==='Hoạt động'?'Ngừng hoạt động':'Hoạt động';setError("");setNotice("");try{const updated=await apiRequest<Account>('/api/tai-khoan/'+a.maTK+'/trang-thai',{method:'PATCH',body:JSON.stringify({trangThai})});setAccounts(current=>current.map(item=>item.maTK===updated.maTK?updated:item));setNotice('Đã cập nhật trạng thái tài khoản.');}catch(e){setError(e instanceof Error?e.message:'Không cập nhật được trạng thái.');}};
-  const createManager = async (event: FormEvent<HTMLFormElement>) => {
+  const createAccount = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setManagerError("");
+    setAccountError("");
     setSaving(true);
     try {
-      await apiRequest("/api/tai-khoan/quan-ly", { method: "POST", body: JSON.stringify(manager) });
-      closeManagerForm();
-      setNotice("Đã tạo tài khoản quản lý và gửi mật khẩu qua email.");
+      await apiRequest("/api/tai-khoan", { method: "POST", body: JSON.stringify(newAccount) });
+      const selectedRole = newAccount.vaiTro;
+      closeAccountForm();
+      setNotice(`Đã tạo tài khoản ${selectedRole.toLocaleLowerCase("vi")} và gửi mật khẩu qua email.`);
       await load();
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Không tạo được tài khoản.";
-      setManagerError(message === "Tên đăng nhập và mật khẩu là bắt buộc."
+      setAccountError(message === "Tên đăng nhập và mật khẩu là bắt buộc."
         ? "Backend đang chạy phiên bản cũ. Vui lòng khởi động lại backend rồi thử lại."
         : message);
     } finally {
@@ -145,7 +145,7 @@ function AccountsPage() {
     }
   };
   return <section className="workspace-page"><PageHeading title="Quản lý tài khoản" description=""/>{(error||notice)&&<div className={`alert ${error?'alert-error':'alert-success'}`}>{error||notice}</div>}
-    <section className="panel data-panel account-list-panel"><div className="account-toolbar"><h2>Danh sách tài khoản</h2><div className="account-tools"><label className="account-search"><span>⌕</span><input value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}} placeholder="Tìm theo tên" /></label><select className="account-filter-select" aria-label="Lọc tài khoản theo trạng thái" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}><option value="">Tất cả trạng thái</option><option value="Hoạt động">Hoạt động</option><option value="Ngừng hoạt động">Ngừng hoạt động</option></select><button type="button" className="button button-primary" onClick={openManagerForm}>+ Tạo tài khoản quản lý</button></div></div>
+    <section className="panel data-panel account-list-panel"><div className="account-toolbar"><h2>Danh sách tài khoản</h2><div className="account-tools"><label className="account-search"><span>⌕</span><input value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}} placeholder="Tìm theo tên" /></label><select className="account-filter-select" aria-label="Lọc tài khoản theo trạng thái" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}><option value="">Tất cả trạng thái</option><option value="Hoạt động">Hoạt động</option><option value="Ngừng hoạt động">Ngừng hoạt động</option></select><button type="button" className="button button-primary" onClick={openAccountForm}>+ Tạo tài khoản</button></div></div>
     <div className="account-role-filters" role="group" aria-label="Lọc tài khoản theo vai trò">
       {([
         ["all", "Tất cả"],
@@ -215,36 +215,46 @@ function AccountsPage() {
       <button className="button button-secondary" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Trước</button>
       <button className="button button-secondary" disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)}>Sau</button>
     </div></section>
-    {managerOpen && (
+    {accountOpen && (
       <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
-        if (!saving && event.target === event.currentTarget) closeManagerForm();
+        if (!saving && event.target === event.currentTarget) closeAccountForm();
       }}>
-        <section className="details-modal" role="dialog" aria-modal="true" aria-labelledby="manager-title">
+        <section className="details-modal" role="dialog" aria-modal="true" aria-labelledby="account-create-title">
           <div className="panel-heading">
-            <h2 id="manager-title">Tạo tài khoản quản lý</h2>
-            <button type="button" className="text-button" onClick={closeManagerForm} disabled={saving}>Đóng</button>
+            <h2 id="account-create-title">Tạo tài khoản</h2>
+            <button type="button" className="text-button" onClick={closeAccountForm} disabled={saving}>Đóng</button>
           </div>
-          {managerError && <div className="alert alert-error" role="alert">{managerError}</div>}
-          <form className="form-stack" autoComplete="off" onSubmit={(event) => void createManager(event)}>
+          {accountError && <div className="alert alert-error" role="alert">{accountError}</div>}
+          <form className="form-stack" autoComplete="off" onSubmit={(event) => void createAccount(event)}>
+            <fieldset className="account-create-role-field">
+              <legend>Vai trò *</legend>
+              <div className="account-create-role-options">
+                {(["Nhân viên", "Quản lý"] as const).map((role) => <label key={role} className="account-create-role-option">
+                  <input type="radio" name="account-role" required checked={newAccount.vaiTro === role}
+                    onChange={() => setNewAccount((current) => ({ ...current, vaiTro: role }))} />
+                  <span>{role}</span>
+                </label>)}
+              </div>
+            </fieldset>
             <label className="field">
               <span>Họ tên *</span>
-              <input required maxLength={50} value={manager.hoTen}
-                onChange={(event) => setManager((current) => ({ ...current, hoTen: event.target.value }))} />
+              <input required maxLength={50} value={newAccount.hoTen}
+                onChange={(event) => setNewAccount((current) => ({ ...current, hoTen: event.target.value }))} />
             </label>
             <label className="field">
               <span>Tên đăng nhập *</span>
-              <input required maxLength={50} autoComplete="off" value={manager.tenDangNhap}
-                onChange={(event) => setManager((current) => ({ ...current, tenDangNhap: event.target.value }))} />
+              <input required maxLength={50} autoComplete="off" value={newAccount.tenDangNhap}
+                onChange={(event) => setNewAccount((current) => ({ ...current, tenDangNhap: event.target.value }))} />
             </label>
             <label className="field">
               <span>Email *</span>
-              <input type="email" required maxLength={100} value={manager.email}
-                onChange={(event) => setManager((current) => ({ ...current, email: event.target.value }))} />
+              <input type="email" required maxLength={100} value={newAccount.email}
+                onChange={(event) => setNewAccount((current) => ({ ...current, email: event.target.value }))} />
             </label>
             <label className="field">
               <span>Số điện thoại *</span>
-              <input type="tel" required maxLength={20} value={manager.soDienThoai}
-                onChange={(event) => setManager((current) => ({ ...current, soDienThoai: event.target.value }))} />
+              <input type="tel" required maxLength={20} value={newAccount.soDienThoai}
+                onChange={(event) => setNewAccount((current) => ({ ...current, soDienThoai: event.target.value }))} />
             </label>
             <button type="submit" className="button button-primary" disabled={saving}>
               {saving ? "Đang tạo..." : "Tạo tài khoản"}
@@ -256,20 +266,82 @@ function AccountsPage() {
   </section>;
 }
 
+const EXPIRY_WARNING_DAYS = 7;
+
+function vietnamToday() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${value("year")}-${value("month")}-${value("day")}`;
+}
+
+function expiryWarningLimit(today: string) {
+  const deadline = new Date(`${today}T00:00:00Z`);
+  deadline.setUTCDate(deadline.getUTCDate() + EXPIRY_WARNING_DAYS);
+  return deadline.toISOString().slice(0, 10);
+}
+
+function countInventoryWarnings(products: Product[], lots: StockLot[], today: string) {
+  const expiryLimit = expiryWarningLimit(today);
+  const expiringProducts = new Set(lots
+    .filter((lot) => lot.conLai > 0 && lot.hanSuDung !== null && lot.hanSuDung <= expiryLimit)
+    .map((lot) => lot.maHH));
+  return products.filter((product) => product.soLuongTon <= 5 ||
+    (product.maHH !== undefined && expiringProducts.has(product.maHH))).length;
+}
+
+type InventoryFilter = "all" | "low" | "expiry" | "over" | "out";
+
+function inventoryAlertSets(products: Product[], lots: StockLot[], locations: StorageSlot[]) {
+  const expiryLimit = expiryWarningLimit(vietnamToday());
+  const expiring = new Set(lots.filter((lot) => lot.conLai > 0 && lot.hanSuDung !== null
+    && lot.hanSuDung <= expiryLimit).map((lot) => lot.maHH));
+  const slotQuantity = new Map<string, number>();
+  const slotProducts = new Map<string, Set<string>>();
+  const trackedQuantity = new Map<string, number>();
+  const addToSlot = (code: string, productId: string, quantity: number) => {
+    const slot = code.toLocaleUpperCase("vi");
+    slotQuantity.set(slot, (slotQuantity.get(slot) ?? 0) + quantity);
+    if (!slotProducts.has(slot)) slotProducts.set(slot, new Set());
+    slotProducts.get(slot)!.add(productId);
+  };
+  for (const lot of lots) {
+    if (lot.conLai <= 0) continue;
+    trackedQuantity.set(lot.maHH, (trackedQuantity.get(lot.maHH) ?? 0) + lot.conLai);
+    if (lot.viTri) addToSlot(lot.viTri, lot.maHH, lot.conLai);
+  }
+  for (const product of products) {
+    if (!product.maHH || !product.viTriKe) continue;
+    const untracked = Math.max(0, product.soLuongTon - (trackedQuantity.get(product.maHH) ?? 0));
+    if (untracked > 0) addToSlot(product.viTriKe, product.maHH, untracked);
+  }
+  const overCapacity = new Set<string>();
+  for (const location of locations) {
+    const code = location.maViTriCode.toLocaleUpperCase("vi");
+    if ((slotQuantity.get(code) ?? 0) > location.sucChua) {
+      slotProducts.get(code)?.forEach((productId) => overCapacity.add(productId));
+    }
+  }
+  return { expiring, overCapacity };
+}
+
 function Dashboard({ role, onNavigate }: { role: Role; onNavigate: (page: PageId) => void }) {
   const [dailySummary, setDailySummary] = useState({ inbound: "—", outbound: "—", pending: "—", lowStock: "—" });
   const [summaryReady, setSummaryReady] = useState(false);
   useEffect(() => {
-    if (role !== "admin") return;
+    if (role !== "admin" && role !== "manager") return;
     let active = true;
     const loadDailySummary = async () => {
-      const [reportResult, productsResult] = await Promise.allSettled([
+      const [reportResult, productsResult, lotsResult] = await Promise.allSettled([
         apiRequest<WarehouseReport>("/api/thong-ke"),
         apiRequest<Product[]>("/api/hang-hoa"),
+        apiRequest<StockLot[]>("/api/vi-tri-kho/ton-lo"),
       ]);
       if (!active) return;
       const report = reportResult.status === "fulfilled" ? reportResult.value : null;
-      const lowStock = productsResult.status === "fulfilled" ? productsResult.value.filter((product) => product.soLuongTon <= 5).length : null;
+      const lowStock = productsResult.status === "fulfilled" && lotsResult.status === "fulfilled"
+        ? countInventoryWarnings(productsResult.value, lotsResult.value, report?.ngay ?? vietnamToday()) : null;
       const format = new Intl.NumberFormat("vi-VN").format;
       setDailySummary({
         inbound: report ? format(report.soLuongNhapTrongNgay) : "—",
@@ -290,31 +362,28 @@ function Dashboard({ role, onNavigate }: { role: Role; onNavigate: (page: PageId
     ],
     manager: [
       { page: "reports", icon: "▤", title: "Thống kê & báo cáo", description: "Theo dõi lượng hàng nhập, xuất theo ngày và tháng." },
-      { page: "employees", icon: "♙", title: "Quản lý nhân viên", description: "Thêm, cập nhật và quản lý hồ sơ nhân viên." },
       { page: "partners", icon: "♧", title: "NCC / Khách hàng", description: "Danh sách và thông tin đối tác." },
       { page: "manage-inout", icon: "⇅", title: "Quản lý nhập xuất", description: "Xem và duyệt phiếu nhập hoặc phiếu xuất." },
       { page: "inventory", icon: "▣", title: "Quản lý hàng hóa", description: "Danh sách, thêm, sửa và xóa hàng hóa." },
       { page: "storage", icon: "▤", title: "Vị trí lưu trữ", description: "Sơ đồ kệ kho và chuyển vị trí hàng hóa." },
       { page: "categories", icon: "▤", title: "Quản lý danh mục", description: "Thêm và tra cứu danh mục hàng hóa." },
-      { page: "stock-search", icon: "⌕", title: "Tra cứu tồn kho", description: "Tra cứu hàng theo danh mục và trạng thái tồn." },
     ],
     employee: [
       { page: "outbound", icon: "↑", title: "Lập phiếu xuất kho", description: "Tạo phiếu xuất với các dòng hàng." },
       { page: "inbound", icon: "↓", title: "Lập phiếu nhập kho", description: "Tạo phiếu nhập với các dòng hàng." },
       { page: "inventory", icon: "▣", title: "Quản lý hàng hóa", description: "Xem danh sách và cập nhật hàng hóa." },
       { page: "storage", icon: "▤", title: "Vị trí lưu trữ", description: "Tra cứu sơ đồ kệ và hàng hóa tại từng ô." },
-      { page: "stock-search", icon: "⌕", title: "Tra cứu tồn kho", description: "Tra cứu hàng theo danh mục và trạng thái tồn." },
     ],
   };
   const roleName = role === "admin" ? "Quản trị viên" : role === "manager" ? "Quản lý" : "Nhân viên";
 
   return <section className="workspace-page">
-    {role === "admin" && <section className="daily-overview"><div className="section-title"><h2>Tổng quan theo ngày</h2></div><div className="daily-summary-grid">{[
+    {(role === "admin" || role === "manager") && <section className="daily-overview"><div className="section-title"><h2>Tổng quan theo ngày</h2></div><div className="daily-summary-grid">{[
       { label: "Nhập kho hôm nay", value: dailySummary.inbound, unit: "sản phẩm", tone: "blue", icon: "↓" },
       { label: "Xuất kho hôm nay", value: dailySummary.outbound, unit: "sản phẩm", tone: "teal", icon: "↑" },
       { label: "Phiếu chờ duyệt", value: dailySummary.pending, unit: "phiếu", tone: "violet", icon: "◷" },
       { label: "Cảnh báo tồn kho", value: dailySummary.lowStock, unit: "sản phẩm", tone: "amber", icon: "!" },
-    ].map(item => <article className="daily-summary-card" key={item.label}><span className={`daily-summary-icon ${item.tone}`}>{item.icon}</span><span className="daily-summary-label">{item.label}</span><strong>{summaryReady ? item.value : "…"}</strong><small>{item.value !== "—" ? item.unit : ""}</small></article>)}</div></section>}
+    ].map(item => <article className="daily-summary-card" key={item.label}><span className={`daily-summary-icon ${item.tone}`}>{item.icon}</span><span className="daily-summary-label">{item.label}</span><strong>{summaryReady ? item.value : "…"}</strong><small>{item.value !== "—" ? item.unit : ""}</small></article>)}</div><p className="daily-summary-note">Cảnh báo tồn kho: mặt hàng còn tối đa 5 sản phẩm hoặc có lô còn hàng hết hạn trong {EXPIRY_WARNING_DAYS} ngày tới, bao gồm lô đã hết hạn.</p></section>}
     <div className="section-title"><div><h2>Chức năng</h2></div><span className="role-pill">{roleName}</span></div>
     <div className="feature-grid">{cards[role].map((card,index)=><button className="feature-card" key={card.page} onClick={()=>onNavigate(card.page)}><span className={`feature-icon feature-icon-${index%4}`}>{card.icon}</span><span className="feature-arrow">↗</span><strong>{card.title}</strong><span>{card.description}</span></button>)}</div>
   </section>;
@@ -675,11 +744,9 @@ export default function Workspace({ page, role, employeeId, onNavigate }: Worksp
   if (page === "reports") return <ReportsPage />;
   if (page === "manage-inout") return <ManageInboundOutboundPage />;
   if (page === "storage") return <StoragePage canManage={role === "manager" || role === "admin"} />;
-  if (page === "stock-search") return <StockSearchPage />;
   if (page === "accounts") return <AccountsPage />;
   if (page === "audit-logs" && role === "admin") return <AuditLogsPage />;
   if (page === "categories" && role !== "employee") return <CategoryPage />;
-  if (page === "employees") return <EmployeesPage />;
   if (page === "inbound" || page === "outbound") return <DocumentPage key={page} kind={page} employeeId={employeeId} />;
   if (page === "approve-inbound") return <DocumentPage key={page} kind="inbound" approval />;
   if (page === "approve-outbound") return <DocumentPage key={page} kind="outbound" approval />;
@@ -691,6 +758,8 @@ function InventoryPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [locations, setLocations] = useState<StorageSlot[]>([]);
+  const [lots, setLots] = useState<StockLot[]>([]);
+  const [activeFilter, setActiveFilter] = useState<InventoryFilter>("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [values, setValues] = useState({ maHH: "", tenHH: "", donViTinh: "", donGia: "", viTriKe: "", tenDM: "" });
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -719,14 +788,16 @@ function InventoryPage() {
     setLoading(true);
     setError("");
     try {
-      const [products, categories, locations] = await Promise.all([
+      const [products, categories, locations, lots] = await Promise.all([
         apiRequest<Product[]>("/api/hang-hoa"),
         apiRequest<CategoryOption[]>("/api/danh-muc/lua-chon"),
         apiRequest<StorageSlot[]>("/api/vi-tri-kho"),
+        apiRequest<StockLot[]>("/api/vi-tri-kho/ton-lo"),
       ]);
       setProducts(products);
       setCategories(categories);
       setLocations(locations);
+      setLots(lots);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Không thể tải dữ liệu hàng hóa.");
     } finally {
@@ -794,7 +865,7 @@ function InventoryPage() {
       if (removeImage) body.append("xoaAnh", "true");
       const path = editingId === null ? "/api/hang-hoa" : `/api/hang-hoa/${encodeURIComponent(editingId)}`;
       await apiRequest(path, { method: editingId === null ? "POST" : "PUT", body });
-      setNotice(editingId === null ? "Đã thêm hàng hóa." : "Đã cập nhật hàng hóa.");
+      setNotice(editingId === null ? "Đã thêm sản phẩm." : "Đã cập nhật hàng hóa.");
       resetForm();
       await load();
     } catch (cause) {
@@ -822,33 +893,65 @@ function InventoryPage() {
   const selectedLocationOccupied = products.some((product) =>
     product.maHH !== editingId && product.viTriKe?.toLocaleUpperCase("vi") === values.viTriKe.toLocaleUpperCase("vi")
   );
-  const pageCount = Math.max(1, Math.ceil(products.length / 10));
+  const { expiring, overCapacity } = inventoryAlertSets(products, lots, locations);
+  const matchesFilter = (product: Product, filter: InventoryFilter) => {
+    if (filter === "all") return true;
+    if (filter === "low") return product.soLuongTon > 0 && product.soLuongTon <= 5;
+    if (filter === "expiry") return product.maHH !== undefined && expiring.has(product.maHH);
+    if (filter === "over") return product.maHH !== undefined && overCapacity.has(product.maHH);
+    return product.soLuongTon === 0;
+  };
+  const filters: { id: InventoryFilter; label: string; icon: string; count: number }[] = [
+    { id: "all", label: "Tất cả", icon: "", count: products.length },
+    { id: "low", label: "Sắp hết hàng", icon: "⚠", count: products.filter((product) => matchesFilter(product, "low")).length },
+    { id: "expiry", label: "Sắp hết hạn", icon: "⌛", count: products.filter((product) => matchesFilter(product, "expiry")).length },
+    { id: "over", label: "Vượt ngưỡng tối đa", icon: "●", count: products.filter((product) => matchesFilter(product, "over")).length },
+    { id: "out", label: "Hết hàng", icon: "●", count: products.filter((product) => matchesFilter(product, "out")).length },
+  ];
+  const filteredProducts = products.filter((product) => matchesFilter(product, activeFilter));
+  const pageCount = Math.max(1, Math.ceil(filteredProducts.length / 10));
   const safePage = Math.min(currentPage, pageCount);
-  const visibleProducts = products.slice((safePage - 1) * 10, safePage * 10);
+  const visibleProducts = filteredProducts.slice((safePage - 1) * 10, safePage * 10);
   const originalCategoryName = editingId === null ? undefined : products.find((product) => product.maHH === editingId)?.tenDM;
 
   return (
     <section className="workspace-page">
-      <PageHeading title="Quản lý hàng hóa" description="Xem danh sách và thêm hàng hóa." />
+      <PageHeading title="Quản lý hàng hóa" description="Xem danh sách và thêm sản phẩm." />
       {(error || notice) && <div className={`alert ${error ? "alert-error" : "alert-success"}`} role={error ? "alert" : "status"}>{error || notice}</div>}
       <section className="panel data-panel">
         <div className="panel-heading">
           <div><h2>Danh sách hàng hóa</h2><p>{loading ? "Đang tải..." : `${products.length} sản phẩm`}</p></div>
           <div className="row-actions">
-            <button type="button" className="button button-secondary" onClick={() => void load()} disabled={loading}>↻ Làm mới</button>
-            <button type="button" className="button button-secondary" onClick={startAdd} disabled={saving}>+ Thêm hàng hóa</button>
+            <button type="button" className="button button-secondary" onClick={startAdd} disabled={saving}>+ Thêm sản phẩm</button>
           </div>
         </div>
+        <div className="inventory-filter-list" role="group" aria-label="Lọc hàng hóa theo tình trạng tồn kho">
+          {filters.map((filter) => <button key={filter.id} type="button"
+            className={`inventory-filter inventory-filter-${filter.id}${activeFilter === filter.id ? " inventory-filter-active" : ""}`}
+            aria-pressed={activeFilter === filter.id}
+            onClick={() => { setActiveFilter(filter.id); setCurrentPage(1); }}>
+            {filter.icon && <span className="inventory-filter-icon" aria-hidden="true">{filter.icon}</span>}
+            <span>{filter.label}</span><strong>{loading ? "…" : filter.count}</strong>
+          </button>)}
+        </div>
+        <p className="inventory-filter-note">Sắp hết hàng: còn 1–5 sản phẩm · Sắp hết hạn: lô còn hàng hết hạn trong {EXPIRY_WARNING_DAYS} ngày hoặc đã hết hạn · Vượt ngưỡng: số hàng tại ô kệ lớn hơn sức chứa.</p>
         {loading ? <div className="loading-state">Đang tải...</div> : products.length === 0 ? (
           <EmptyState message="Chưa có hàng hóa." />
+        ) : filteredProducts.length === 0 ? (
+          <EmptyState message="Không có hàng hóa thuộc tình trạng đã chọn." />
         ) : (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Mã</th><th>Tên hàng hóa</th><th>Đơn vị</th><th>Đơn giá</th><th>Tồn kho</th><th>Danh mục</th><th>Vị trí</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+              <thead><tr><th>Mã</th><th>Tên hàng hóa</th><th>Đơn vị</th><th>Đơn giá</th><th>Tồn kho</th><th>Tình trạng tồn</th><th>Danh mục</th><th>Vị trí</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>{visibleProducts.map((product) => (
                 <tr key={product.maHH}>
                   <td>#{product.maHH}</td><td>{product.hinhAnh && <img className="product-thumbnail" src={product.hinhAnh} alt="" loading="lazy" />} {product.tenHH}</td><td>{product.donViTinh}</td><td>{product.donGia}</td>
-                  <td>{product.soLuongTon}</td><td>{product.tenDM}</td><td>{product.viTriKe || "—"}</td><td>{product.trangThai}</td>
+                  <td>{product.soLuongTon}</td><td><div className="inventory-status-list">
+                    {product.soLuongTon === 0 ? <span className="inventory-status out">Hết hàng</span> : product.soLuongTon <= 5 ? <span className="inventory-status low">Sắp hết hàng</span> : null}
+                    {product.maHH && expiring.has(product.maHH) && <span className="inventory-status expiry">Sắp hết hạn</span>}
+                    {product.maHH && overCapacity.has(product.maHH) && <span className="inventory-status over">Vượt sức chứa</span>}
+                    {product.soLuongTon > 5 && !expiring.has(product.maHH ?? "") && !overCapacity.has(product.maHH ?? "") && <span className="inventory-status normal">Còn hàng</span>}
+                  </div></td><td>{product.tenDM}</td><td>{product.viTriKe || "—"}</td><td>{product.trangThai}</td>
                   <td><div className="row-actions">
                     <button type="button" className="text-button" disabled={saving} onClick={() => startEdit(product)}>Sửa</button>
                     <button type="button" className="text-button text-danger" disabled={saving} onClick={() => void remove(product)}>Xóa</button>
@@ -864,19 +967,20 @@ function InventoryPage() {
           <button type="button" className="button button-secondary" disabled={safePage === pageCount} onClick={() => setCurrentPage((page) => page + 1)}>Sau</button>
         </div>}
       </section>
-      {showForm && <section className="panel form-panel inventory-form-panel">
+      {showForm && <div className="inventory-form-backdrop">
+      <section className="panel form-panel inventory-form-panel" role="dialog" aria-modal="true" aria-labelledby="inventory-form-title" onKeyDown={(event) => { if (event.key === "Escape" && !saving) resetForm(); }}>
         <div className="panel-heading">
-          <div><h2>{editingId === null ? "Thêm hàng hóa" : "Cập nhật hàng hóa"}</h2></div>
+          <div><h2 id="inventory-form-title">{editingId === null ? "Thêm sản phẩm" : "Cập nhật hàng hóa"}</h2></div>
           <button type="button" className="text-button" disabled={saving} onClick={resetForm}>Đóng</button>
         </div>
         <form className="form-grid" onSubmit={(event) => void submit(event)}>
           <label className="field">
             <span>Mã hàng hóa (SKU)</span>
-            <input maxLength={128} readOnly={editingId !== null} placeholder="Để trống để tự sinh mã" value={values.maHH} onChange={event => setValues({ ...values, maHH: event.target.value })} />
+            <input maxLength={128} readOnly={editingId !== null} placeholder="Ví dụ: MT-MTA (để trống để tự tạo)" value={values.maHH} onChange={event => setValues({ ...values, maHH: event.target.value })} />
           </label>
           <label className="field">
             <span>Tên hàng hóa *</span>
-            <input required maxLength={100} value={values.tenHH} onChange={(event) => setValues((current) => ({ ...current, tenHH: event.target.value }))} />
+            <input autoFocus required maxLength={100} value={values.tenHH} onChange={(event) => setValues((current) => ({ ...current, tenHH: event.target.value }))} />
           </label>
           <label className="field">
             <span>Đơn vị tính *</span>
@@ -930,131 +1034,10 @@ function InventoryPage() {
           </div>
           <div className="form-span inventory-form-actions">
             <button type="button" className="button button-secondary" disabled={saving} onClick={resetForm}>Hủy</button>
-            <button className="button button-primary" disabled={saving || !!imageError}>{saving ? "Đang lưu..." : editingId === null ? "Thêm hàng hóa" : "Lưu thay đổi"}</button>
+            <button className="button button-primary" disabled={saving || !!imageError}>{saving ? "Đang lưu..." : editingId === null ? "Thêm sản phẩm" : "Lưu thay đổi"}</button>
           </div>
         </form>
-      </section>}
-    </section>
-  );
-}
-
-function StockSearchPage() {
-  const [tenDanhMuc, setTenDanhMuc] = useState("");
-  const [trangThai, setTrangThai] = useState("Còn hàng");
-  const [products, setProducts] = useState<Product[] | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  const search = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setLoading(true);
-    setError("");
-    try {
-      const params = new URLSearchParams({ tenDanhMuc: tenDanhMuc.trim(), trangThai });
-      setProducts(await apiRequest<Product[]>(`/api/hang-hoa/tra-cuu?${params.toString()}`));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không thể tra cứu tồn kho.");
-      setProducts(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return <section className="workspace-page">
-    <PageHeading title="Tra cứu hàng tồn kho" description="Tìm hàng hóa theo tên danh mục và tình trạng tồn kho." />
-    <section className="panel form-panel">
-      <form className="form-grid" onSubmit={(event) => void search(event)}>
-        <label className="field">
-          <span>Tên danh mục *</span>
-          <input required maxLength={100} value={tenDanhMuc} onChange={(event) => setTenDanhMuc(event.target.value)} placeholder="Nhập tên danh mục" />
-        </label>
-        <label className="field">
-          <span>Trạng thái tồn kho *</span>
-          <select required value={trangThai} onChange={(event) => setTrangThai(event.target.value)}>
-            <option value="Còn hàng">Còn hàng (&gt; 5)</option>
-            <option value="Sắp hết">Sắp hết (1–5)</option>
-            <option value="Hết hàng">Hết hàng (0)</option>
-          </select>
-        </label>
-        <div className="form-span">
-          <button className="button button-primary" disabled={loading}>
-            {loading ? "Đang tra cứu..." : "Tra cứu"}
-          </button>
-        </div>
-      </form>
-    </section>
-    {error && <div className="alert alert-error" role="alert">{error}</div>}
-    {products !== null && <section className="panel data-panel">
-      <div className="panel-heading">
-        <div><h2>Kết quả tra cứu</h2><p>{products.length} mặt hàng</p></div>
-      </div>
-      {products.length === 0 ? <EmptyState message="Không tìm thấy hàng hóa phù hợp với danh mục và trạng thái đã chọn." /> : (
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Mã</th><th>Tên hàng hóa</th><th>Danh mục</th><th>Đơn vị</th><th>Số lượng tồn</th><th>Trạng thái tồn kho</th></tr></thead>
-            <tbody>{products.map((product) => (
-              <tr key={product.maHH}>
-                <td>#{product.maHH}</td>
-                <td>{product.tenHH}</td>
-                <td>{product.tenDM}</td>
-                <td>{product.donViTinh}</td>
-                <td>{product.soLuongTon}</td>
-                <td>{product.soLuongTon === 0 ? "Hết hàng" : product.soLuongTon <= 5 ? "Sắp hết" : "Còn hàng"}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </div>
-      )}
-    </section>}
-  </section>;
-}
-
-const employeesDirectory: DirectoryConfig<Employee> = {
-  noun: "nhân viên",
-  endpoint: "/api/nhan-vien",
-  showStatusFilter: true,
-  createEndpoint: "/api/nhan-vien/tai-khoan",
-  createTitle: "Tạo tài khoản nhân viên",
-  createNotice: "Đã tạo tài khoản nhân viên và gửi mật khẩu qua email.",
-  getId: (employee) => employee.maNV,
-  getName: (employee) => [employee.hoTen, employee.tenDangNhap].filter(Boolean).join(" "),
-  getStatus: (employee) => employee.trangThai,
-  fields: (employees) => {
-    const fields: DirectoryField[] = [];
-    const unlinked = employees.filter((employee) => employee.trangThai === null);
-    if (unlinked.length > 0) {
-      fields.push({
-        name: "maNV",
-        label: "Hồ sơ nhân viên",
-        type: "select",
-        emptyOption: "Tạo hồ sơ mới",
-        options: unlinked.map((employee) => ({
-          value: employee.maNV,
-          label: employee.hoTen ? `${employee.hoTen} (#${employee.maNV})` : `Hồ sơ #${employee.maNV}`,
-        })),
-      });
-    }
-    fields.push({ name: "hoTen", label: "Họ tên", type: "text", maxLength: 50, required: true });
-    fields.push(
-      { name: "tenDangNhap", label: "Tên đăng nhập", type: "text", maxLength: 50, required: true, autoComplete: "off" },
-      { name: "email", label: "Email", type: "email", maxLength: 100, required: true },
-      { name: "soDienThoai", label: "Số điện thoại", type: "tel", maxLength: 20, required: true },
-    );
-    return fields;
-  },
-  columns: [
-    { key: "hoTen", label: "Họ tên" },
-    { key: "tenDangNhap", label: "Tên đăng nhập" },
-    { key: "chucVu", label: "Chức vụ" },
-    { key: "email", label: "Thông tin liên lạc", render: (employee) => <><div>SĐT: {employee.soDienThoai || "—"}</div><div>Email: {employee.email || "—"}</div></> },
-  ],
-};
-
-function EmployeesPage() {
-  return (
-    <section className="workspace-page">
-      <div className="page-heading"><h1>Quản lý nhân viên</h1></div>
-      <DirectoryList config={employeesDirectory} />
+      </section></div>}
     </section>
   );
 }

@@ -24,7 +24,13 @@ export async function testClient() {
   const login = async (name, secret = password) =>
     (await api("POST", "auth/login", null, { tenDangNhap: name, matKhau: secret })).accessToken;
   const admin = await login(adminName);
-  const credentials = (role) => ({ tenDangNhap: role + tag, hoTen: role, matKhau: "Local-test-" + tag });
+  const credentials = (role) => ({
+    tenDangNhap: role + tag,
+    hoTen: role,
+    matKhau: "Local-test-" + tag,
+    email: role + "-" + tag + "@example.test",
+    soDienThoai: "09" + Date.now().toString().slice(-8),
+  });
   const managerAccount = credentials("manager");
   await api("POST", "tai-khoan/quan-ly", admin, managerAccount, 201);
   const manager = await login(managerAccount.tenDangNhap, managerAccount.matKhau);
