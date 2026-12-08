@@ -3,6 +3,8 @@ package com.qlykho.entity;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "DONGNHAPKHO", indexes = @Index(columnList = "maPN"))
@@ -32,6 +34,9 @@ public class DongNhapKho {
     @Column(precision = 19, scale = 0)
     private BigDecimal donGiaNhap;
 
+    @Transient
+    private List<PhanBoViTriNhap> phanBoViTri = new ArrayList<>();
+
     public Long getMaDong() { return maDong; }
     public void setMaDong(Long maDong) { this.maDong = maDong; }
     public Integer getMaPN() { return maPN; }
@@ -48,6 +53,8 @@ public class DongNhapKho {
     public void setSoLuongNhap(Integer soLuongNhap) { this.soLuongNhap = soLuongNhap; }
     public BigDecimal getDonGiaNhap() { return donGiaNhap; }
     public void setDonGiaNhap(BigDecimal donGiaNhap) { this.donGiaNhap = donGiaNhap; }
+    public List<PhanBoViTriNhap> getPhanBoViTri() { return phanBoViTri; }
+    public void setPhanBoViTri(List<PhanBoViTriNhap> phanBoViTri) { this.phanBoViTri = phanBoViTri; }
 
     public ChiTietPhieuNhapId getId() { return new ChiTietPhieuNhapId(maPN, maHH); }
 }

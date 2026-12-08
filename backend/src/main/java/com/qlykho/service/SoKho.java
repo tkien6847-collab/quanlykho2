@@ -13,12 +13,15 @@ class SoKho {
     private final HangHoaRepository products;
     private final ViTriKhoRepository slots;
     private final TonLoRepository stock;
+    private final PhanBoViTriNhapRepository locationAllocations;
     private final DongLayHangRepository picks;
 
-    SoKho(HangHoaRepository products, ViTriKhoRepository slots, TonLoRepository stock, DongLayHangRepository picks) {
+    SoKho(HangHoaRepository products, ViTriKhoRepository slots, TonLoRepository stock,
+            PhanBoViTriNhapRepository locationAllocations, DongLayHangRepository picks) {
         this.products = products;
         this.slots = slots;
         this.stock = stock;
+        this.locationAllocations = locationAllocations;
         this.picks = picks;
     }
 
@@ -47,6 +50,8 @@ class SoKho {
             if (p.getViTriKe() != null) assigned.put(p.getViTriKe().toUpperCase(Locale.ROOT), p.getMaHH());
         });
         Map<String, List<TonLo>> occupied = new HashMap<>();
+        Map<String, ViTriKho> locationsByCode = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        locations.forEach(slot -> locationsByCode.put(slot.getMaViTriCode(), slot));
         for (TonLo lot : stock.findByConLaiGreaterThan(0)) {
             if (lot.getViTri() != null) occupied.computeIfAbsent(lot.getViTri().toUpperCase(Locale.ROOT), k -> new ArrayList<>()).add(lot);
         }
@@ -58,35 +63,66 @@ class SoKho {
             List<ViTriKho> ordered = locations.stream().sorted(Comparator
                     .comparing((ViTriKho s) -> !s.getMaViTriCode().equalsIgnoreCase(home)).thenComparing(ROUTE)).toList();
             int remaining = line.getSoLuongNhap();
-            for (ViTriKho slot : ordered) {
-                String code = slot.getMaViTriCode().toUpperCase(Locale.ROOT);
-                if (!Objects.equals(assigned.getOrDefault(code, product.getMaHH()), product.getMaHH())) continue;
-                List<TonLo> lots = occupied.computeIfAbsent(code, k -> new ArrayList<>());
-                if (lots.stream().anyMatch(l -> !l.getMaHH().equals(line.getMaHH())
-                        || !l.getTinhTrang().equals(line.getTinhTrang()))) continue;
-                int free = slot.getSucChua() - lots.stream().mapToInt(TonLo::getConLai).sum();
-                if (free <= 0) continue;
-                int quantity = Math.min(free, remaining);
-                TonLo lot = new TonLo();
-                lot.setMaPN(receipt.getMaPN());
-                lot.setMaDong(line.getMaDong());
-                lot.setMaHH(line.getMaHH());
-                lot.setMaLo(line.getMaLo());
-                lot.setTinhTrang(line.getTinhTrang());
-                lot.setHanSuDung(line.getHanSuDung());
-                lot.setNgayNhap(receipt.getNgayNhap());
-                lot.setViTri(slot.getMaViTriCode());
-                lot.setViTriNhap(slot.getMaViTriCode());
-                lot.setSoLuongNhap(quantity);
-                lot.setConLai(quantity);
-                lots.add(stock.save(lot));
-                if (product.getViTriKe() == null || product.getViTriKe().isBlank()) product.setViTriKe(slot.getMaViTriCode());
-                remaining -= quantity;
-                if (remaining == 0) break;
+            List<PhanBoViTriNhap> planned = locationAllocations.findByMaDongOrderById(line.getMaDong());
+            if (!planned.isEmpty()) {
+                for (PhanBoViTriNhap allocation : planned) {
+                    String code = allocation.getMaViTriCode().toUpperCase(Locale.ROOT);
+                    ViTriKho slot = locationsByCode.get(code);
+                    require(slot != null, "Vị trí nhập không còn tồn tại: " + code);
+                    require(Objects.equals(assigned.getOrDefault(code, product.getMaHH()), product.getMaHH()),
+                            "Vị trí " + code + " đã được dành cho mặt hàng khác.");
+                    List<TonLo> lots = occupied.computeIfAbsent(code, k -> new ArrayList<>());
+                    require(lots.stream().noneMatch(l -> !l.getMaHH().equals(line.getMaHH())
+                                    || !l.getTinhTrang().equals(line.getTinhTrang())),
+                            "Vị trí " + code + " đang chứa mặt hàng hoặc tình trạng khác.");
+                    int free = slot.getSucChua() - lots.stream().mapToInt(TonLo::getConLai).sum();
+                    int quantity = allocation.getSoLuong();
+                    require(quantity > 0 && quantity <= free,
+                            "Vị trí " + code + " không còn đủ sức chứa. Vui lòng sửa phân bổ.");
+                    saveReceivedLot(receipt, line, slot, quantity, lots);
+                    remaining -= quantity;
+                    if (product.getViTriKe() == null || product.getViTriKe().isBlank()) {
+                        product.setViTriKe(slot.getMaViTriCode());
+                    }
+                }
+            } else {
+                for (ViTriKho slot : ordered) {
+                    String code = slot.getMaViTriCode().toUpperCase(Locale.ROOT);
+                    if (!Objects.equals(assigned.getOrDefault(code, product.getMaHH()), product.getMaHH())) continue;
+                    List<TonLo> lots = occupied.computeIfAbsent(code, k -> new ArrayList<>());
+                    if (lots.stream().anyMatch(l -> !l.getMaHH().equals(line.getMaHH())
+                            || !l.getTinhTrang().equals(line.getTinhTrang()))) continue;
+                    int free = slot.getSucChua() - lots.stream().mapToInt(TonLo::getConLai).sum();
+                    if (free <= 0) continue;
+                    int quantity = Math.min(free, remaining);
+                    saveReceivedLot(receipt, line, slot, quantity, lots);
+                    if (product.getViTriKe() == null || product.getViTriKe().isBlank()) {
+                        product.setViTriKe(slot.getMaViTriCode());
+                    }
+                    remaining -= quantity;
+                    if (remaining == 0) break;
+                }
             }
             require(remaining == 0, "Thiếu vị trí phù hợp cho hàng #" + line.getMaHH() + ". Vui lòng bổ sung sức chứa.");
             product.setSoLuongTon(Math.addExact(product.getSoLuongTon(), line.getSoLuongNhap()));
         }
+    }
+
+    private void saveReceivedLot(PhieuNhap receipt, DongNhapKho line, ViTriKho slot, int quantity,
+            List<TonLo> occupiedAtSlot) {
+        TonLo lot = new TonLo();
+        lot.setMaPN(receipt.getMaPN());
+        lot.setMaDong(line.getMaDong());
+        lot.setMaHH(line.getMaHH());
+        lot.setMaLo(line.getMaLo());
+        lot.setTinhTrang(line.getTinhTrang());
+        lot.setHanSuDung(line.getHanSuDung());
+        lot.setNgayNhap(receipt.getNgayNhap());
+        lot.setViTri(slot.getMaViTriCode());
+        lot.setViTriNhap(slot.getMaViTriCode());
+        lot.setSoLuongNhap(quantity);
+        lot.setConLai(quantity);
+        occupiedAtSlot.add(stock.save(lot));
     }
 
     private boolean eligible(TonLo lot, PhieuXuat issue) {

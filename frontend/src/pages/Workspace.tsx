@@ -927,7 +927,7 @@ function InventoryPage() {
         </div>
         <div className="inventory-filter-list" role="group" aria-label="Lọc hàng hóa theo tình trạng tồn kho">
           {filters.map((filter) => <button key={filter.id} type="button"
-            className={`inventory-filter inventory-filter-${filter.id}${activeFilter === filter.id ? " inventory-filter-active" : ""}`}
+            className={`inventory-filter !bg-transparent inventory-filter-${filter.id}${activeFilter === filter.id ? " inventory-filter-active" : ""}`}
             aria-pressed={activeFilter === filter.id}
             onClick={() => { setActiveFilter(filter.id); setCurrentPage(1); }}>
             {filter.icon && <span className="inventory-filter-icon" aria-hidden="true">{filter.icon}</span>}

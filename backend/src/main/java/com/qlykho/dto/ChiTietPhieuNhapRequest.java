@@ -2,6 +2,7 @@ package com.qlykho.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 public record ChiTietPhieuNhapRequest(
         String maHH,
@@ -9,6 +10,7 @@ public record ChiTietPhieuNhapRequest(
         BigDecimal donGiaNhap,
         String maLo,
         String tinhTrang,
-        LocalDate hanSuDung
+        LocalDate hanSuDung,
+        List<PhanBoViTriNhapRequest> phanBoViTri
 ) {
 }

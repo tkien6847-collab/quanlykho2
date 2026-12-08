@@ -17,15 +17,20 @@ import static com.qlykho.service.QuyTrinhKho.*;
 public class PhieuNhapService {
     private final PhieuNhapRepository documents;
     private final DongNhapKhoRepository details;
+    private final PhanBoViTriNhapRepository locationAllocations;
+    private final ViTriKhoRepository locations;
     private final HangHoaRepository products;
     private final QuyTrinhKho rules;
     private final SoKho ledger;
     private final NhatKyThaoTacService auditLogs;
 
     public PhieuNhapService(PhieuNhapRepository documents, DongNhapKhoRepository details,
+            PhanBoViTriNhapRepository locationAllocations, ViTriKhoRepository locations,
             HangHoaRepository products, QuyTrinhKho rules, SoKho ledger, NhatKyThaoTacService auditLogs) {
         this.documents = documents;
         this.details = details;
+        this.locationAllocations = locationAllocations;
+        this.locations = locations;
         this.products = products;
         this.rules = rules;
         this.ledger = ledger;
@@ -40,10 +45,14 @@ public class PhieuNhapService {
 
     public PhieuNhap luu(Integer id, TaoPhieuNhapRequest request, Integer staff) {
         PhieuNhap receipt = id == null ? new PhieuNhap() : lock(id);
-        Map<String, Object> oldData = id == null ? null : snapshot(receipt, details.findByMaPNOrderByMaDong(id));
+        Map<String, Object> oldData = null;
         if (id != null) {
             require(TAM.equals(receipt.getTrangThai()) || TRA.equals(receipt.getTrangThai()), "Phiếu nhập đã gửi duyệt.");
             require(staff.equals(receipt.getMaNV()), "Chỉ người lập phiếu được sửa phiếu này.");
+            List<DongNhapKho> oldLines = details.findByMaPNOrderByMaDong(id);
+            oldLines.forEach(line -> line.setPhanBoViTri(
+                    locationAllocations.findByMaDongOrderById(line.getMaDong())));
+            oldData = snapshot(receipt, oldLines);
         }
         String kind = request.loai() == null ? NCC : request.loai();
         rules.validateHeader(true, kind, request.maNCC(), request.maKH(), request.khoDoiUng(), request.ngayNhap(), request.ghiChu());
@@ -57,7 +66,12 @@ public class PhieuNhapService {
         receipt.setGhiChu(request.ghiChu());
         receipt.setTrangThai(TAM);
         documents.save(receipt);
-        if (id != null) details.deleteByMaPN(id);
+        if (id != null) {
+            List<Long> oldLineIds = details.findByMaPNOrderByMaDong(id).stream()
+                    .map(DongNhapKho::getMaDong).toList();
+            if (!oldLineIds.isEmpty()) locationAllocations.deleteByMaDongIn(oldLineIds);
+            details.deleteByMaPN(id);
+        }
         BigDecimal total = BigDecimal.ZERO;
         for (ChiTietPhieuNhapRequest line : request.chiTiet()) {
             require(line != null, "Dòng nhập trống.");
@@ -65,6 +79,7 @@ public class PhieuNhapService {
             require(products.existsById(line.maHH()), "Hàng hóa không tồn tại.");
             requireText(line.maLo(), 60, "Cần nhập mã lô (tối đa 60 ký tự).");
             require(line.tinhTrang() != null && Set.of(DAT, LOI, HONG).contains(line.tinhTrang()), "Cần chọn tình trạng hàng.");
+            validateLocationAllocations(line);
             DongNhapKho row = new DongNhapKho();
             row.setMaPN(receipt.getMaPN());
             row.setMaHH(line.maHH());
@@ -74,10 +89,22 @@ public class PhieuNhapService {
             row.setTinhTrang(line.tinhTrang());
             row.setHanSuDung(line.hanSuDung());
             details.save(row);
+            if (line.phanBoViTri() != null) {
+                for (PhanBoViTriNhapRequest allocation : line.phanBoViTri()) {
+                    if (allocation == null) continue;
+                    PhanBoViTriNhap savedAllocation = new PhanBoViTriNhap();
+                    savedAllocation.setMaDong(row.getMaDong());
+                    savedAllocation.setMaViTriCode(allocation.maViTriCode().trim());
+                    savedAllocation.setSoLuong(allocation.soLuong());
+                    locationAllocations.save(savedAllocation);
+                }
+            }
             total = total.add(line.donGiaNhap().multiply(BigDecimal.valueOf(line.soLuongNhap())));
         }
         receipt.setTongTien(total);
         List<DongNhapKho> savedLines = details.findByMaPNOrderByMaDong(receipt.getMaPN());
+        savedLines.forEach(line -> line.setPhanBoViTri(
+                locationAllocations.findByMaDongOrderById(line.getMaDong())));
         auditLogs.ghiLog(
                 "PHIEU_NHAP", id == null ? "THEM_MOI" : "CAP_NHAT", "Phiếu nhập (#PN" + receipt.getMaPN() + ")",
                 id == null ? "Tạo phiếu nhập tạm." : "Cập nhật phiếu nhập tạm.",
@@ -85,6 +112,24 @@ public class PhieuNhapService {
                 snapshot(receipt, savedLines)
         );
         return receipt;
+    }
+
+    private void validateLocationAllocations(ChiTietPhieuNhapRequest line) {
+        List<PhanBoViTriNhapRequest> allocations = line.phanBoViTri();
+        if (allocations == null || allocations.isEmpty()) return;
+        Set<String> selectedCodes = new HashSet<>();
+        long allocatedQuantity = 0;
+        for (PhanBoViTriNhapRequest allocation : allocations) {
+            require(allocation != null && allocation.soLuong() != null && allocation.soLuong() > 0,
+                    "Mỗi vị trí nhập phải có số lượng nguyên dương.");
+            String code = allocation.maViTriCode() == null ? "" : allocation.maViTriCode().trim();
+            requireText(code, 50, "Mã vị trí nhập không hợp lệ.");
+            require(selectedCodes.add(code.toUpperCase(Locale.ROOT)), "Không chọn trùng vị trí nhập.");
+            require(locations.findByMaViTriCodeIgnoreCase(code).isPresent(), "Vị trí nhập không tồn tại: " + code);
+            allocatedQuantity += allocation.soLuong();
+        }
+        require(allocatedQuantity == line.soLuongNhap(),
+                "Tổng số lượng phân bổ vị trí phải bằng số lượng nhập của mặt hàng.");
     }
 
     public PhieuNhap guiDuyet(Integer id, Integer staff) {
@@ -141,6 +186,10 @@ public class PhieuNhapService {
             row.put("soLuongNhap", line.getSoLuongNhap());
             row.put("donGiaNhap", line.getDonGiaNhap());
             row.put("tinhTrang", line.getTinhTrang());
+            row.put("phanBoViTri", line.getPhanBoViTri().stream().map(allocation -> Map.of(
+                    "maViTriCode", allocation.getMaViTriCode(),
+                    "soLuong", allocation.getSoLuong()
+            )).toList());
             return row;
         }).toList());
         return data;

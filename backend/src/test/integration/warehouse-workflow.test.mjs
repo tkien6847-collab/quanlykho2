@@ -46,6 +46,10 @@ test("GRN, correction, putaway, pick list, concurrent posting and NXT", async ()
     api("PATCH",path+"/"+id+"/trang-thai",{trangThai:status,lyDo},token,expected);
   const post = (path, body) => api("POST",path,body,staff);
   const line = (maLo, soLuongNhap, hanSuDung, tinhTrang = "Đạt") => ({maHH,maLo,soLuongNhap,donGiaNhap:100,hanSuDung,tinhTrang});
+  const placedLine = (maLo, soLuongNhap, hanSuDung, allocations, tinhTrang = "Đạt") => ({
+    ...line(maLo,soLuongNhap,hanSuDung,tinhTrang),
+    phanBoViTri:allocations.map(([maViTriCode,soLuong]) => ({maViTriCode,soLuong})),
+  });
   const cancelledReceipt = await post("phieu-nhap",{loai:"Nhà cung cấp",maNCC,ngayNhap:date,chiTiet:[line("cancelled",3,null)]});
   await post("phieu-nhap/"+cancelledReceipt.maPN+"/gui-duyet");
   await decision("phieu-nhap",cancelledReceipt.maPN,"Đã hủy",accountant,200);
@@ -55,7 +59,10 @@ test("GRN, correction, putaway, pick list, concurrent posting and NXT", async ()
   assert.equal(await stock(),0);
   await api("PUT","phieu-nhap/"+cancelledReceipt.maPN,{loai:"Nhà cung cấp",maNCC,ngayNhap:date,chiTiet:[line("cancelled",3,null)]},staff,400);
   const receipt = {loai:"Nhà cung cấp",maNCC,ngayNhap:date,chiTiet:[
-    line("late",10,"2099-06-01"),line("soon",6,"2099-01-01"),line("blocked",8,null,"Hư hỏng"),line("expired",2,"2000-01-01"),
+    placedLine("late",10,"2099-06-01",[[rack[0].maViTriCode,6],[rack[2].maViTriCode,4]]),
+    placedLine("soon",6,"2099-01-01",[[rack[0].maViTriCode,6]]),
+    placedLine("blocked",8,null,[[rack[1].maViTriCode,8]],"Hư hỏng"),
+    placedLine("expired",2,"2000-01-01",[[rack[0].maViTriCode,2]]),
   ]};
   const {maPN, trangThai} = await post("phieu-nhap",receipt);
   assert.equal(trangThai,"Tạm");
@@ -72,6 +79,9 @@ test("GRN, correction, putaway, pick list, concurrent posting and NXT", async ()
   assert.equal(await stock(),26);
   const received = await api("GET","chi-tiet-phieu-nhap/"+maPN,undefined,accountant);
   assert.equal(received.catHang.reduce((v,l) => v+l.soLuongNhap,0),26);
+  const lateLots = received.catHang.filter(l => l.maLo === "late");
+  assert.equal(lateLots.reduce((v,l) => v+l.soLuongNhap,0),10);
+  assert.deepEqual(new Set(lateLots.map(l => l.viTriNhap)), new Set([rack[0].maViTriCode,rack[2].maViTriCode]));
   assert.notEqual(received.catHang.find(l => l.maLo === "blocked").viTriNhap, received.catHang.find(l => l.maLo === "soon").viTriNhap);
   assert.equal((await report()).soLuongNhap,26);
   const issue = {loai:"Xuất bán",maKH,ngayXuat:date,chiTiet:[{maHH,soLuongXuat:9,donGiaXuat:200}]};

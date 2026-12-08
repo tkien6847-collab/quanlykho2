@@ -115,9 +115,18 @@ export default function DocumentPage({kind, approval = false, showHeading = true
         <tbody>{visibleDocs.map(d => <tr key={idOf(d)}><td>#{idOf(d)}</td><td>{d.ngayNhap || d.ngayXuat}</td><td>{d.loai || (inbound ? "Nhà cung cấp" : "Xuất bán")}</td>
           <td>{partner(d)}</td><td>{money(d.tongTien)}</td><td>{d.trangThai}</td><td><button className="text-button" disabled={busy} onClick={() => void run(() => display(idOf(d)))}>Xem phiếu</button></td></tr>)}
           {!visibleDocs.length && <tr><td colSpan={7}>Không có phiếu ở trạng thái này.</td></tr>}</tbody></table></div></section>
-    {editing && <DocumentForm inbound={inbound} catalog={catalog} doc={doc} lines={detail?.chiTiet} busy={busy}
-      close={() => setEditing(false)} save={body => void mutate(doc ? endpoint+"/"+idOf(doc) : endpoint, doc ? "PUT" : "POST", body,
-        inbound ? "Đã lưu phiếu nhập tạm." : "Đã lập danh sách lấy hàng.")}/>}
+    {editing && (inbound
+      ? <div className="fixed inset-0 z-[1000] grid place-items-center overflow-y-auto bg-slate-950/60 p-4"
+          onMouseDown={event => { if (event.target === event.currentTarget && !busy) setEditing(false); }}>
+          <div className="w-full max-w-5xl" role="dialog" aria-modal="true" aria-labelledby="document-form-title">
+            <DocumentForm inbound={inbound} catalog={catalog} doc={doc} lines={detail?.chiTiet} busy={busy}
+              close={() => setEditing(false)} save={body => void mutate(doc ? endpoint+"/"+idOf(doc) : endpoint, doc ? "PUT" : "POST", body,
+                "Đã lập phiếu nhập.")}/>
+          </div>
+        </div>
+      : <DocumentForm inbound={inbound} catalog={catalog} doc={doc} lines={detail?.chiTiet} busy={busy}
+          close={() => setEditing(false)} save={body => void mutate(doc ? endpoint+"/"+idOf(doc) : endpoint, doc ? "PUT" : "POST", body,
+            "Đã lập phiếu xuất.")}/>)}
     {!editing && doc && detail && <section className="panel data-panel">
       <div className="panel-heading"><div><h2>{title} #{idOf(doc)}</h2><p>{doc.trangThai} · Nhân viên #{doc.maNV} · {doc.ngayNhap || doc.ngayXuat}</p></div>
         <button className="text-button" disabled={busy} onClick={() => setDetail(null)}>Đóng</button></div>
@@ -142,7 +151,7 @@ export default function DocumentPage({kind, approval = false, showHeading = true
             className="wms-count" type="number" min={0} step={1} disabled={busy} value={counts[p.id] ?? ""} onChange={e => setCounts({...counts,[p.id]:e.target.value})}/>
             : p.thucLay == null ? "—" : p.thucLay !== p.canLay ? p.thucLay+" (sai lệch)" : p.thucLay}</td></tr>)}</tbody></table></div></>}
       <div className="wms-actions">
-        {canEdit && <button className="button button-secondary" disabled={busy} onClick={() => setEditing(true)}>{inbound ? "Sửa phiếu" : "Điều chỉnh / lập lại Pick List"}</button>}
+        {canEdit && <button className="button button-secondary" disabled={busy} onClick={() => setEditing(true)}>{inbound ? "Sửa phiếu nhập" : "Điều chỉnh / lập lại phiếu xuất"}</button>}
         {owned && (inbound ? doc.trangThai === "Tạm" : canCount) && <button className="button button-primary"
           disabled={busy || (!inbound && picks.some(p => !/^\d+$/.test(counts[p.id] ?? "")))} onClick={() => void mutate(endpoint+"/"+idOf(doc)+"/gui-duyet","POST",
             inbound ? undefined : {chiTiet:picks.map(p => ({id:p.id,thucLay:Number(counts[p.id])}))},"Đã gửi phiếu chờ duyệt.")}>Gửi duyệt</button>}
