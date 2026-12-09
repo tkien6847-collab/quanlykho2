@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { apiRequest } from "../services/api";
-import type { InventoryDocument, Product, StockLot } from "../types";
+import type { CategoryOption, InventoryDocument, Product, StockLot } from "../types";
 import DocumentForm, { type Catalog, type DetailLine } from "../components/DocumentForm";
 
 type PickRow = {
@@ -21,7 +21,7 @@ export default function DocumentPage({kind, approval = false, showHeading = true
   const endpoint = "/api/phieu-" + suffix;
   const title = inbound ? "Phiếu nhập kho" : "Phiếu xuất kho";
   const [docs,setDocs] = useState<InventoryDocument[]>([]);
-  const [catalog,setCatalog] = useState<Catalog>({products:[], suppliers:[], customers:[]});
+  const [catalog,setCatalog] = useState<Catalog>({products:[], suppliers:[], customers:[], categories:[]});
   const [detail,setDetail] = useState<Detail | null>(null);
   const [editing,setEditing] = useState(false);
   const [busy,setBusy] = useState(false);
@@ -30,6 +30,7 @@ export default function DocumentPage({kind, approval = false, showHeading = true
   const [counts,setCounts] = useState<Record<number,string>>({});
   const [reason,setReason] = useState("");
   const [reviewFilter,setReviewFilter] = useState<"pending" | "approved" | "cancelled">("pending");
+  const [employeeFilter,setEmployeeFilter] = useState<"all" | "approved" | "cancelled">("all");
   const [stockProducts,setStockProducts] = useState<Product[] | null>(null);
   const [printMode,setPrintMode] = useState<"phiếu" | "tem" | null>(null);
   const doc = detail?.phieuNhap ?? detail?.phieuXuat;
@@ -39,13 +40,20 @@ export default function DocumentPage({kind, approval = false, showHeading = true
   const actionable = approval && doc?.trangThai === "Chờ duyệt";
 
   const reload = useCallback(async () => {
-    const [list,products,suppliers,customers] = await Promise.all([
+    const [list,products,suppliers,customers,categories] = await Promise.all([
       apiRequest<InventoryDocument[]>(endpoint), apiRequest<Catalog["products"]>("/api/hang-hoa"),
       apiRequest<Catalog["suppliers"]>("/api/nha-cung-cap"), apiRequest<Catalog["customers"]>("/api/khach-hang/lua-chon"),
+      inbound && !approval ? apiRequest<CategoryOption[]>("/api/danh-muc/lua-chon") : Promise.resolve([]),
     ]);
     setDocs(list.sort((a,b) => idOf(b)-idOf(a)));
-    setCatalog({products,suppliers,customers});
-  },[endpoint]);
+    setCatalog({products,suppliers,customers,categories});
+  },[endpoint,inbound,approval]);
+  const addCustomerToCatalog = (customer: Catalog["customers"][number]) => {
+    setCatalog(current => ({
+      ...current,
+      customers: [...current.customers.filter(item => item.maKH !== customer.maKH), customer],
+    }));
+  };
 
   useEffect(() => { void reload().catch(e => setError(message(e))); },[reload]);
   useEffect(() => {
@@ -94,7 +102,7 @@ export default function DocumentPage({kind, approval = false, showHeading = true
     ? reviewFilter === "pending" ? item.trangThai === "Chờ duyệt"
       : reviewFilter === "approved" ? item.trangThai === "Đã duyệt"
         : item.trangThai === "Đã hủy" || item.trangThai === "Trả lại"
-    : item.maNV === employeeId);
+    : item.maNV === employeeId && (employeeFilter === "all" || item.trangThai === (employeeFilter === "approved" ? "Đã duyệt" : "Đã hủy")));
   const requested = new Map<string, number>();
   detail?.chiTiet.forEach((line) => {
     const id = line.id.maHH;
@@ -111,20 +119,27 @@ export default function DocumentPage({kind, approval = false, showHeading = true
           <button key={value} type="button" className={`button ${reviewFilter === value ? "button-primary" : "button-secondary"}`}
             aria-pressed={reviewFilter === value} onClick={() => { setReviewFilter(value); setDetail(null); }}>{label}</button>)}
       </div>}
+      {!approval && employeeId !== undefined && <div className="wms-review-filters" role="group" aria-label={`Lọc phiếu ${inbound ? "nhập" : "xuất"} của nhân viên theo trạng thái`}>
+        {([ ["approved", "Đã duyệt"], ["cancelled", "Đã hủy"] ] as const).map(([value, label]) =>
+          <button key={value} type="button" className={`button ${employeeFilter === value ? "button-primary" : "button-secondary"}`}
+            aria-pressed={employeeFilter === value} onClick={() => { setEmployeeFilter(employeeFilter === value ? "all" : value); setDetail(null); }}>{label}</button>)}
+      </div>}
       <div className="table-wrap"><table><thead><tr><th>Mã phiếu</th><th>Ngày</th><th>Nghiệp vụ</th><th>Đối tác / kho</th><th>Tổng tiền (đ)</th><th>Trạng thái</th><th></th></tr></thead>
         <tbody>{visibleDocs.map(d => <tr key={idOf(d)}><td>#{idOf(d)}</td><td>{d.ngayNhap || d.ngayXuat}</td><td>{d.loai || (inbound ? "Nhà cung cấp" : "Xuất bán")}</td>
           <td>{partner(d)}</td><td>{money(d.tongTien)}</td><td>{d.trangThai}</td><td><button className="text-button" disabled={busy} onClick={() => void run(() => display(idOf(d)))}>Xem phiếu</button></td></tr>)}
-          {!visibleDocs.length && <tr><td colSpan={7}>Không có phiếu ở trạng thái này.</td></tr>}</tbody></table></div></section>
+          {!visibleDocs.length && <tr><td colSpan={7}>{approval ? "Không có phiếu ở trạng thái này." : employeeFilter === "all" ? "Không có phiếu nào." : `Không có phiếu ở trạng thái ${employeeFilter === "approved" ? "Đã duyệt" : "Đã hủy"}.`}</td></tr>}</tbody></table></div></section>
     {editing && (inbound
       ? <div className="fixed inset-0 z-[1000] grid place-items-center overflow-y-auto bg-slate-950/60 p-4"
           onMouseDown={event => { if (event.target === event.currentTarget && !busy) setEditing(false); }}>
           <div className="w-full max-w-5xl" role="dialog" aria-modal="true" aria-labelledby="document-form-title">
             <DocumentForm inbound={inbound} catalog={catalog} doc={doc} lines={detail?.chiTiet} busy={busy}
+              onCustomerCreated={addCustomerToCatalog}
               close={() => setEditing(false)} save={body => void mutate(doc ? endpoint+"/"+idOf(doc) : endpoint, doc ? "PUT" : "POST", body,
                 "Đã lập phiếu nhập.")}/>
           </div>
         </div>
       : <DocumentForm inbound={inbound} catalog={catalog} doc={doc} lines={detail?.chiTiet} busy={busy}
+          onCustomerCreated={addCustomerToCatalog}
           close={() => setEditing(false)} save={body => void mutate(doc ? endpoint+"/"+idOf(doc) : endpoint, doc ? "PUT" : "POST", body,
             "Đã lập phiếu xuất.")}/>)}
     {!editing && doc && detail && <section className="panel data-panel">

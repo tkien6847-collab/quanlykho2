@@ -11,6 +11,9 @@ public record ChiTietPhieuNhapRequest(
         String maLo,
         String tinhTrang,
         LocalDate hanSuDung,
-        List<PhanBoViTriNhapRequest> phanBoViTri
+        List<PhanBoViTriNhapRequest> phanBoViTri,
+        String tenHH,
+        String donViTinh,
+        Integer maDM
 ) {
 }

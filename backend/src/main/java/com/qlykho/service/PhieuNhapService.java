@@ -20,18 +20,21 @@ public class PhieuNhapService {
     private final PhanBoViTriNhapRepository locationAllocations;
     private final ViTriKhoRepository locations;
     private final HangHoaRepository products;
+    private final DanhMucRepository categories;
     private final QuyTrinhKho rules;
     private final SoKho ledger;
     private final NhatKyThaoTacService auditLogs;
 
     public PhieuNhapService(PhieuNhapRepository documents, DongNhapKhoRepository details,
             PhanBoViTriNhapRepository locationAllocations, ViTriKhoRepository locations,
-            HangHoaRepository products, QuyTrinhKho rules, SoKho ledger, NhatKyThaoTacService auditLogs) {
+            HangHoaRepository products, DanhMucRepository categories, QuyTrinhKho rules,
+            SoKho ledger, NhatKyThaoTacService auditLogs) {
         this.documents = documents;
         this.details = details;
         this.locationAllocations = locationAllocations;
         this.locations = locations;
         this.products = products;
+        this.categories = categories;
         this.rules = rules;
         this.ledger = ledger;
         this.auditLogs = auditLogs;
@@ -75,14 +78,16 @@ public class PhieuNhapService {
         BigDecimal total = BigDecimal.ZERO;
         for (ChiTietPhieuNhapRequest line : request.chiTiet()) {
             require(line != null, "Dòng nhập trống.");
-            validateLine(line.maHH(), line.soLuongNhap(), line.donGiaNhap());
-            require(products.existsById(line.maHH()), "Hàng hóa không tồn tại.");
+            String productCode = line.maHH() == null ? "" : line.maHH().strip();
+            validateLine(productCode, line.soLuongNhap(), line.donGiaNhap());
+            requireText(productCode, 128, "Mã hàng hóa không được để trống và tối đa 128 ký tự.");
+            products.findById(productCode).orElseGet(() -> createProduct(line, productCode));
             requireText(line.maLo(), 60, "Cần nhập mã lô (tối đa 60 ký tự).");
             require(line.tinhTrang() != null && Set.of(DAT, LOI, HONG).contains(line.tinhTrang()), "Cần chọn tình trạng hàng.");
             validateLocationAllocations(line);
             DongNhapKho row = new DongNhapKho();
             row.setMaPN(receipt.getMaPN());
-            row.setMaHH(line.maHH());
+            row.setMaHH(productCode);
             row.setMaLo(line.maLo().strip());
             row.setSoLuongNhap(line.soLuongNhap());
             row.setDonGiaNhap(line.donGiaNhap());
@@ -112,6 +117,33 @@ public class PhieuNhapService {
                 snapshot(receipt, savedLines)
         );
         return receipt;
+    }
+
+    private HangHoa createProduct(ChiTietPhieuNhapRequest line, String productCode) {
+        requireText(line.tenHH(), 100, "Cần nhập tên hàng hóa mới (tối đa 100 ký tự).");
+        requireText(line.donViTinh(), 20, "Cần nhập đơn vị tính hàng hóa mới (tối đa 20 ký tự).");
+        require(line.maDM() != null, "Cần chọn danh mục cho hàng hóa mới.");
+        DanhMuc category = categories.findById(line.maDM())
+                .orElseThrow(() -> new IllegalArgumentException("Danh mục không tồn tại."));
+        require(DanhMuc.HOAT_DONG.equals(category.getTrangThai()), "Danh mục đã ngừng hoạt động.");
+
+        HangHoa product = new HangHoa();
+        product.setMaHH(productCode);
+        product.setTenHH(line.tenHH().strip());
+        product.setDonViTinh(line.donViTinh().strip());
+        product.setDonGia(line.donGiaNhap());
+        product.setSoLuongTon(0);
+        product.setTrangThai("Hoạt động");
+        product.setMaDM(category.getMaDM());
+        HangHoa saved = products.save(product);
+        auditLogs.ghiLog(
+                "HANG_HOA", "THEM_MOI", saved.getTenHH() + " (#" + saved.getMaHH() + ")",
+                "Tạo mặt hàng mới khi lập phiếu nhập.",
+                null,
+                Map.of("maHH", saved.getMaHH(), "tenHH", saved.getTenHH(),
+                        "donViTinh", saved.getDonViTinh(), "maDM", saved.getMaDM())
+        );
+        return saved;
     }
 
     private void validateLocationAllocations(ChiTietPhieuNhapRequest line) {

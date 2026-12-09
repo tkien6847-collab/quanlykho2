@@ -50,6 +50,20 @@ test("GRN, correction, putaway, pick list, concurrent posting and NXT", async ()
     ...line(maLo,soLuongNhap,hanSuDung,tinhTrang),
     phanBoViTri:allocations.map(([maViTriCode,soLuong]) => ({maViTriCode,soLuong})),
   });
+  const arbitraryCode = `Mã hàng / ${tag} !`;
+  await post("phieu-nhap",{loai:"Nhà cung cấp",maNCC,ngayNhap:date,chiTiet:[{
+    maHH:arbitraryCode,tenHH:"Hàng mới "+tag,donViTinh:"Bộ",maDM:category.maDM,
+    maLo:"new-item",soLuongNhap:1,donGiaNhap:150,tinhTrang:"Đạt",
+  }]});
+  const createdItem = (await api("GET","hang-hoa",undefined,staff)).find(item => item.maHH === arbitraryCode);
+  assert.equal(createdItem.tenHH,"Hàng mới "+tag);
+  assert.equal(createdItem.maDM,category.maDM);
+  const rollbackCode = "Mã rollback / "+tag;
+  await api("POST","phieu-nhap",{loai:"Nhà cung cấp",maNCC,ngayNhap:date,chiTiet:[{
+    maHH:rollbackCode,tenHH:"Hàng rollback "+tag,donViTinh:"Bộ",maDM:category.maDM,
+    soLuongNhap:1,donGiaNhap:150,tinhTrang:"Đạt",
+  }]},staff,400);
+  assert.equal((await api("GET","hang-hoa",undefined,staff)).some(item => item.maHH === rollbackCode),false);
   const cancelledReceipt = await post("phieu-nhap",{loai:"Nhà cung cấp",maNCC,ngayNhap:date,chiTiet:[line("cancelled",3,null)]});
   await post("phieu-nhap/"+cancelledReceipt.maPN+"/gui-duyet");
   await decision("phieu-nhap",cancelledReceipt.maPN,"Đã hủy",accountant,200);

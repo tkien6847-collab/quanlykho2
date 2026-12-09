@@ -18,6 +18,8 @@ import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,7 @@ import java.util.regex.Pattern;
 
 @Service
 public class TaiKhoanService {
+    private static final Logger logger = LoggerFactory.getLogger(TaiKhoanService.class);
     private static final String PASSWORD_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
@@ -204,6 +207,7 @@ public class TaiKhoanService {
         try {
             mailSender.send(message);
         } catch (MailException exception) {
+            logger.error("Failed to send account credentials email.", exception);
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Không gửi được email mật khẩu. Tài khoản chưa được tạo.", exception);
         }

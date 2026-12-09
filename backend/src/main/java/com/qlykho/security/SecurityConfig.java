@@ -72,6 +72,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/vi-tri-kho/**").hasAnyRole("ADMIN", "MANAGER")
                         .requestMatchers("/api/nhan-vien", "/api/nhan-vien/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/khach-hang/lua-chon").hasAnyRole("ADMIN", "MANAGER", "EMPLOYEE")
+                        .requestMatchers(HttpMethod.POST, "/api/khach-hang").hasAnyRole("ADMIN", "MANAGER", "EMPLOYEE")
                         .requestMatchers("/api/nha-cung-cap/**", "/api/khach-hang/**").hasRole("MANAGER")
                         .requestMatchers(HttpMethod.GET, "/api/hang-hoa").hasAnyRole("ADMIN", "MANAGER", "EMPLOYEE")
                         .requestMatchers("/api/hang-hoa/**").hasAnyRole("ADMIN", "MANAGER", "EMPLOYEE")
