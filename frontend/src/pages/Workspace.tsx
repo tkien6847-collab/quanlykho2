@@ -22,6 +22,7 @@ import type {
   InventoryValueReport,
   Category,
   StorageSlot,
+  StorageRack,
 } from "../types";
 
 interface WorkspaceProps {
@@ -565,6 +566,8 @@ function ManageInboundOutboundPage() {
 function StoragePage({ canManage }: { canManage: boolean }) {
   const [slots, setSlots] = useState<StorageSlot[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [rackConfigs, setRackConfigs] = useState<StorageRack[]>([]);
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [selectedRack, setSelectedRack] = useState("");
   const [selectedSlotCode, setSelectedSlotCode] = useState<string | null>(null);
   const [destination, setDestination] = useState("");
@@ -572,29 +575,44 @@ function StoragePage({ canManage }: { canManage: boolean }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [newRack, setNewRack] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [occupancyFilter, setOccupancyFilter] = useState<"all" | "empty" | "normal" | "near" | "full">("all");
+  const [rackView, setRackView] = useState<"map" | "products">("map");
+  const [rackFormOpen, setRackFormOpen] = useState(false);
+  const [newRack, setNewRack] = useState({ maKe: "", soTang: "4", soOViTang: "5", sucChuaMoiO: "50", danhMucChoPhep: [] as number[] });
   const [rackPage, setRackPage] = useState(1);
+  const [editingRack, setEditingRack] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [slotData, productData, lots] = await Promise.all([
+      const [slotData, productData, lots, rackData, categoryData] = await Promise.all([
         apiRequest<StorageSlot[]>("/api/vi-tri-kho"),
         apiRequest<Product[]>("/api/hang-hoa"),
         apiRequest<StockLot[]>("/api/vi-tri-kho/ton-lo"),
+        apiRequest<StorageRack[]>("/api/vi-tri-kho/day-ke"),
+        apiRequest<CategoryOption[]>("/api/danh-muc/lua-chon"),
       ]);
       setSlots(slotData);
+      setRackConfigs(rackData);
+      setCategories(categoryData);
       const placed = productData.flatMap(product => {
         const balances = new Map<string, number>();
-        if (product.viTriKe) balances.set(product.viTriKe, 0);
-        for (const lot of lots.filter(l => l.maHH === product.maHH && l.viTri)) {
-          balances.set(lot.viTri, (balances.get(lot.viTri) ?? 0) + lot.conLai);
+        const productLots = lots.filter(lot => lot.maHH === product.maHH && lot.viTri && lot.conLai > 0);
+        for (const lot of productLots) {
+          const location = slotData.find(slot => slot.maViTriCode.toLocaleUpperCase("vi") === lot.viTri.toLocaleUpperCase("vi"))?.maViTriCode ?? lot.viTri;
+          balances.set(location, (balances.get(location) ?? 0) + lot.conLai);
+        }
+        const trackedQuantity = productLots.reduce((total, lot) => total + lot.conLai, 0);
+        if (product.viTriKe && product.soLuongTon > trackedQuantity) {
+          const location = slotData.find(slot => slot.maViTriCode.toLocaleUpperCase("vi") === product.viTriKe?.toLocaleUpperCase("vi"))?.maViTriCode ?? product.viTriKe;
+          balances.set(location, (balances.get(location) ?? 0) + product.soLuongTon - trackedQuantity);
         }
         return Array.from(balances, ([viTriKe, soLuongTon]) => ({ ...product, viTriKe, soLuongTon }));
       });
       setProducts(placed);
-      if (!slotData.some(slot => slot.maKe === selectedRack)) setSelectedRack(slotData[0]?.maKe ?? "");
+      if (!rackData.some(rack => rack.maKe === selectedRack)) setSelectedRack(rackData[0]?.maKe ?? "");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Không thể tải sơ đồ kho.");
     } finally {
@@ -603,12 +621,26 @@ function StoragePage({ canManage }: { canManage: boolean }) {
   }, [selectedRack]);
   useEffect(() => { void load(); }, [load]);
 
-  const racks = [...new Set(slots.map(slot => slot.maKe))].sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
-  const pageCount = Math.max(1, Math.ceil(racks.length / 5));
-  const visibleRacks = racks.slice((rackPage - 1) * 5, rackPage * 5);
+  const racks = rackConfigs.map(rack => rack.maKe).sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
   const rackSlots = slots.filter(slot => slot.maKe === selectedRack);
+  const selectedRackInfo = rackConfigs.find(rack => rack.maKe === selectedRack);
   const selectedSlot = slots.find(slot => slot.maViTriCode === selectedSlotCode) ?? null;
   const slotProducts = selectedSlot ? products.filter(product => product.viTriKe?.toLocaleUpperCase("vi") === selectedSlot.maViTriCode.toLocaleUpperCase("vi")) : [];
+  const rackSlotCodes = new Set(rackSlots.map(slot => slot.maViTriCode.toLocaleUpperCase("vi")));
+  const rackProducts = products
+    .filter(product => product.viTriKe && rackSlotCodes.has(product.viTriKe.toLocaleUpperCase("vi")))
+    .sort((first, second) => first.tenHH.localeCompare(second.tenHH, "vi", { numeric: true }));
+  useEffect(() => {
+    if (!selectedSlotCode) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSelectedSlotCode(null);
+        setDestination("");
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [selectedSlotCode]);
   const moveProduct = async (product: Product) => {
     if (!product.maHH || !destination) return;
     setSaving(true);
@@ -630,23 +662,54 @@ function StoragePage({ canManage }: { canManage: boolean }) {
     }
   };
 
-  const createRack = async () => {
-    const maKe = newRack.trim();
+  const saveRack = async () => {
+    const maKe = newRack.maKe.trim();
     if (!maKe) return;
     setSaving(true); setError(""); setNotice("");
     try {
-      const created = await apiRequest<StorageSlot[]>("/api/vi-tri-kho/day-ke", {
-        method: "POST", body: JSON.stringify({ maKe }),
+      const saved = await apiRequest<StorageSlot[]>(editingRack
+        ? `/api/vi-tri-kho/day-ke/${encodeURIComponent(editingRack)}`
+        : "/api/vi-tri-kho/day-ke", {
+        method: editingRack ? "PUT" : "POST",
+        body: JSON.stringify({
+          maKe,
+          soTang: Number(newRack.soTang),
+          soOViTang: Number(newRack.soOViTang),
+          sucChuaMoiO: Number(newRack.sucChuaMoiO),
+          danhMucChoPhep: newRack.danhMucChoPhep,
+        }),
       });
-      setNewRack("");
+      setNewRack({ maKe: "", soTang: "4", soOViTang: "5", sucChuaMoiO: "50", danhMucChoPhep: [] });
+      setRackFormOpen(false);
+      setEditingRack(null);
       await load();
-      setSelectedRack(created[0]?.maKe ?? maKe.toUpperCase());
+      setSelectedRack(saved[0]?.maKe ?? maKe.toUpperCase());
       setSelectedSlotCode(null);
-      setRackPage(Math.ceil((racks.length + 1) / 5));
-      setNotice(`Đã tạo dãy kệ ${maKe.toUpperCase()} với 4 tầng, mỗi tầng 5 ô.`);
+      setRackPage(1);
+      setNotice(editingRack
+        ? `Đã cập nhật kệ ${maKe.toUpperCase()}.`
+        : `Đã tạo kệ ${maKe.toUpperCase()} với ${newRack.soTang} tầng, mỗi tầng ${newRack.soOViTang} ô.`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không thể tạo dãy kệ.");
+      setError(cause instanceof Error ? cause.message : "Không thể lưu thông tin kệ.");
     } finally { setSaving(false); }
+  };
+
+  const editRack = (rack: StorageRack) => {
+    setEditingRack(rack.maKe);
+    setNewRack({
+      maKe: rack.maKe,
+      soTang: String(rack.soTang),
+      soOViTang: String(rack.soOViTang),
+      sucChuaMoiO: String(rack.sucChuaMoiO),
+      danhMucChoPhep: [...rack.danhMucChoPhep],
+    });
+    setRackFormOpen(true);
+  };
+
+  const startCreateRack = () => {
+    setEditingRack(null);
+    setNewRack({ maKe: "", soTang: "4", soOViTang: "5", sucChuaMoiO: "50", danhMucChoPhep: [] });
+    setRackFormOpen(true);
   };
 
   const deleteRack = async (rack: string) => {
@@ -656,7 +719,6 @@ function StoragePage({ canManage }: { canManage: boolean }) {
       if (selectedRack === rack) { setSelectedSlotCode(null); setSelectedRack(""); }
       setNotice(`Đã xóa dãy kệ ${rack}.`);
       await load();
-      setRackPage(page => Math.min(page, Math.max(1, Math.ceil((racks.length - 1) / 5))));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Không thể xóa dãy kệ.");
     } finally { setSaving(false); }
@@ -665,56 +727,209 @@ function StoragePage({ canManage }: { canManage: boolean }) {
   const occupancy = (slot: StorageSlot) => products
     .filter(product => product.viTriKe?.toLocaleUpperCase("vi") === slot.maViTriCode.toLocaleUpperCase("vi"))
     .reduce((sum, product) => sum + (product.soLuongTon ?? 0), 0);
+  const rackStats = (rack: string) => {
+    const rackRows = slots.filter(slot => slot.maKe === rack);
+    const capacity = rackRows.reduce((sum, slot) => sum + slot.sucChua, 0);
+    const quantity = rackRows.reduce((sum, slot) => sum + occupancy(slot), 0);
+    const ratio = capacity ? quantity / capacity * 100 : 0;
+    const percent = Math.min(100, Math.round(ratio));
+    const config = rackConfigs.find(item => item.maKe === rack);
+    const status = ratio === 0 ? "empty" : ratio >= 100 ? "full" : ratio > 80 ? "near" : "normal";
+    return { rackRows, capacity, quantity, percent, config, status };
+  };
+  const visibleRacks = racks.filter(rack => {
+    const stats = rackStats(rack);
+    const categoryMatches = !categoryFilter || !stats.config?.danhMucChoPhep.length
+      || stats.config.danhMucChoPhep.includes(Number(categoryFilter));
+    return categoryMatches && (occupancyFilter === "all" || stats.status === occupancyFilter);
+  });
+  const rackPageCount = Math.max(1, Math.ceil(visibleRacks.length / 4));
+  const safeRackPage = Math.min(rackPage, rackPageCount);
+  const pagedRacks = visibleRacks.slice((safeRackPage - 1) * 4, safeRackPage * 4);
 
   return <section className="workspace-page">
     <PageHeading title="Vị trí lưu trữ" description="Chọn dãy kệ để xem sơ đồ tầng, sức chứa và hàng hóa đang lưu." />
     {(error || notice) && <div className={`alert ${error ? "alert-error" : "alert-success"}`} role={error ? "alert" : "status"}>{error || notice}</div>}
     <section className="storage-layout">
-      <aside className="panel storage-rack-list">
-        <div className="panel-heading"><div><h2>Danh sách dãy kệ</h2><p>{racks.length} dãy trong kho</p></div></div>
-        {canManage && <div className="storage-create-rack"><label className="field"><span>Thêm dãy kệ</span><input value={newRack} onChange={event => setNewRack(event.target.value)} placeholder="Ví dụ: A1" maxLength={20} onKeyDown={event => { if (event.key === "Enter") void createRack(); }} /></label><button type="button" className="button button-primary" onClick={() => void createRack()} disabled={!newRack.trim() || saving}>{saving ? "Đang lưu..." : "Lưu"}</button></div>}
-        {loading ? <div className="loading-state">Đang tải...</div> : visibleRacks.map(rack => {
-          const rackRows = slots.filter(slot => slot.maKe === rack);
-          const capacity = rackRows.reduce((sum, slot) => sum + slot.sucChua, 0);
-          const quantity = rackRows.reduce((sum, slot) => sum + occupancy(slot), 0);
-          const percent = capacity ? Math.min(100, Math.round(quantity / capacity * 100)) : 0;
-          return <div key={rack} className={`storage-rack-item ${selectedRack === rack ? "storage-rack-active" : ""}`}>
-            <button type="button" className="storage-rack-select" onClick={() => { setSelectedRack(rack); setSelectedSlotCode(null); }}>
-              <span><strong>Kệ {rack}</strong><small>{percent}%</small></span><i><b style={{ width: `${percent}%` }} /></i>
-            </button>
-            {canManage && <button type="button" className="storage-rack-delete" disabled={saving} aria-label={`Xóa kệ ${rack}`} onClick={() => void deleteRack(rack)}>Xóa</button>}
-          </div>;
-        })}
-        {!loading && racks.length > 0 && <div className="storage-pagination"><button type="button" className="button button-secondary" disabled={rackPage <= 1} onClick={() => setRackPage(page => page - 1)}>Trước</button><span>Trang {rackPage}/{pageCount}</span><button type="button" className="button button-secondary" disabled={rackPage >= pageCount} onClick={() => setRackPage(page => page + 1)}>Sau</button></div>}
+      <aside className="panel storage-filters">
+        <div className="storage-sidebar-heading">
+          <div className="panel-heading"><div><h2>Bộ lọc</h2><p>{visibleRacks.length}/{racks.length} kệ phù hợp</p></div></div>
+          {canManage && <button type="button" className="button button-primary" onClick={startCreateRack} disabled={saving}>+ Thêm kệ</button>}
+        </div>
+        <label className="field">
+          <span>Danh mục được phép</span>
+          <select value={categoryFilter} onChange={event => { setCategoryFilter(event.target.value); setRackPage(1); }}>
+            <option value="">Tất cả danh mục</option>
+            {categories.map(category => <option key={category.maDM} value={category.maDM}>{category.tenDM}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          <span>Tình trạng sức chứa</span>
+          <select value={occupancyFilter} onChange={event => { setOccupancyFilter(event.target.value as typeof occupancyFilter); setRackPage(1); }}>
+            <option value="all">Tất cả tình trạng</option>
+            <option value="near">Sắp đầy (&gt;80%)</option>
+            <option value="empty">Trống (0%)</option>
+            <option value="normal">Bình thường (1–80%)</option>
+            <option value="full">Đầy (100%)</option>
+          </select>
+        </label>
+        <div className="storage-sidebar-list-heading">
+          <div><h2>Danh sách kệ</h2><p>{loading ? "Đang tải..." : `${visibleRacks.length} kệ phù hợp`}</p></div>
+        </div>
+        {loading ? <div className="loading-state">Đang tải danh sách kệ...</div> : pagedRacks.length === 0
+          ? <EmptyState message="Không có kệ phù hợp với bộ lọc đã chọn." />
+          : <div className="storage-rack-grid">{pagedRacks.map(rack => {
+            const stats = rackStats(rack);
+            const categoryNames = stats.config?.danhMucChoPhep.length
+              ? stats.config.danhMucChoPhep.map(id => categories.find(category => category.maDM === id)?.tenDM ?? `Danh mục #${id}`)
+              : ["Tất cả danh mục"];
+            const statusLabel = stats.status === "empty" ? "Trống"
+              : stats.status === "full" ? "Đầy"
+                : stats.status === "near" ? "Sắp đầy" : "Đang sử dụng";
+            return <article key={rack} className={`storage-rack-card ${selectedRack === rack ? "storage-rack-card-active" : ""}`}>
+              <button type="button" className="storage-rack-card-select" aria-pressed={selectedRack === rack}
+                onClick={() => { setSelectedRack(rack); setSelectedSlotCode(null); setRackView("map"); }}>
+                <span className="storage-rack-card-title"><strong>Kệ {rack}</strong><small className={`storage-rack-status storage-rack-status-${stats.status}`}>{statusLabel}</small></span>
+                <span className="storage-rack-categories"><strong>Danh mục:</strong> {categoryNames.join(", ")}</span>
+                <span className="storage-rack-meta">Sức chứa {stats.config?.sucChuaMoiO ?? stats.rackRows[0]?.sucChua ?? 0} sản phẩm/ô</span>
+                <span className="storage-rack-progress"><i><b className={`storage-rack-progress-${stats.status}`} style={{ width: `${stats.percent}%` }} /></i><small>{stats.percent}% ({stats.quantity.toLocaleString("vi-VN")} / {stats.capacity.toLocaleString("vi-VN")})</small></span>
+              </button>
+              {canManage && <div className="storage-rack-card-actions">
+                <button type="button" className="storage-rack-icon-button storage-rack-edit" disabled={saving}
+                  aria-label={`Sửa kệ ${rack}`} title={`Sửa kệ ${rack}`} onClick={() => stats.config && editRack(stats.config)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.3-.9L19 8.4a2.1 2.1 0 0 0-3-3L5.3 16.1 4 20Z" /></svg>
+                </button>
+                <button type="button" className="storage-rack-icon-button storage-rack-delete" disabled={saving}
+                  aria-label={`Xóa kệ ${rack}`} title={`Xóa kệ ${rack}`} onClick={() => void deleteRack(rack)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5" /></svg>
+                </button>
+              </div>}
+            </article>;
+          })}</div>}
+        {visibleRacks.length > 0 && <div className="storage-pagination">
+          <button type="button" className="button button-secondary" disabled={safeRackPage <= 1}
+            onClick={() => setRackPage(page => Math.max(1, page - 1))}>Trước</button>
+          <span>Trang {safeRackPage}/{rackPageCount}</span>
+          <button type="button" className="button button-secondary" disabled={safeRackPage >= rackPageCount}
+            onClick={() => setRackPage(page => Math.min(rackPageCount, page + 1))}>Sau</button>
+        </div>}
       </aside>
 
       <div className="storage-main">
         <section className="panel data-panel storage-map-panel">
-          <div className="panel-heading"><div><h2>Sơ đồ kệ {selectedRack}{rackSlots[0] ? ` (${rackSlots[0].khuVuc})` : ""}</h2><p>Chọn một ô để xem hàng hóa và chuyển vị trí.</p></div><button type="button" className="button button-secondary" onClick={() => void load()} disabled={loading}>Làm mới</button></div>
-          {loading ? <div className="loading-state">Đang tải sơ đồ...</div> : [4, 3, 2, 1].map(level => {
+          <div className="panel-heading"><div><h2>{selectedRack ? `Sơ đồ kệ ${selectedRack}` : "Sơ đồ kệ"}{rackSlots[0] ? ` (${rackSlots[0].khuVuc})` : ""}</h2><p>{selectedRackInfo?.danhMucChoPhep.length ? `Danh mục: ${selectedRackInfo.danhMucChoPhep.map(id => categories.find(category => category.maDM === id)?.tenDM ?? `#${id}`).join(", ")}` : selectedRack ? "Kệ cho phép lưu mọi danh mục." : "Chọn một kệ để xem sơ đồ tầng, sức chứa và hàng hóa."}</p></div><button type="button" className="button button-secondary" onClick={() => void load()} disabled={loading}>Làm mới</button></div>
+          {selectedRack && selectedRackInfo && <div className="storage-rack-overview">
+            <div className="storage-rack-overview-categories">
+              <strong>Danh mục lưu trữ</strong>
+              {(selectedRackInfo.danhMucChoPhep.length
+                ? selectedRackInfo.danhMucChoPhep.map(id => categories.find(category => category.maDM === id)?.tenDM ?? `#${id}`)
+                : ["Tất cả danh mục"]).map(name => <span key={name}>{name}</span>)}
+            </div>
+            <div className="storage-rack-overview-stat"><strong>{(selectedRackInfo.soTang * selectedRackInfo.soOViTang * selectedRackInfo.sucChuaMoiO).toLocaleString("vi-VN")}</strong><span>Sức chứa tối đa</span></div>
+          </div>}
+          {selectedRack && <div className="tabs storage-view-tabs" role="tablist" aria-label="Nội dung kệ">
+            <button type="button" role="tab" aria-selected={rackView === "map"} className={rackView === "map" ? "tab-active" : ""}
+              onClick={() => setRackView("map")}>Sơ đồ vị trí</button>
+            <button type="button" role="tab" aria-selected={rackView === "products"} className={rackView === "products" ? "tab-active" : ""}
+              onClick={() => setRackView("products")}>Danh sách hàng hóa ({rackProducts.length})</button>
+          </div>}
+          {!selectedRack ? <EmptyState message="Chọn một kệ trong danh sách để xem các tầng và ô lưu trữ." />
+          : loading ? <div className="loading-state">Đang tải sơ đồ...</div>
+          : rackView === "products" ? rackProducts.length ? <div className="table-wrap"><table>
+            <thead><tr><th>Mã hàng</th><th>Tên hàng hóa</th><th>Danh mục</th><th>Vị trí</th><th>Số lượng</th></tr></thead>
+            <tbody>{rackProducts.map(product => <tr key={`${product.maHH}-${product.viTriKe}`}>
+              <td>#{product.maHH}</td><td>{product.tenHH}</td><td>{product.tenDM}</td><td>{product.viTriKe}</td><td>{product.soLuongTon} {product.donViTinh}</td>
+            </tr>)}</tbody>
+          </table></div> : <EmptyState message="Kệ này hiện chưa có hàng hóa." />
+          : <>{Array.from({ length: selectedRackInfo?.soTang ?? 0 }, (_, index) => (selectedRackInfo?.soTang ?? 0) - index).map(level => {
             const levelSlots = rackSlots.filter(slot => slot.tang === level).sort((a, b) => a.viTriO - b.viTriO);
-            return <div className="storage-level-row" key={level}><strong className="storage-level-label">Tầng {level}</strong><div className="storage-bin-grid">{Array.from({ length: 5 }, (_, index) => levelSlots.find(slot => slot.viTriO === index + 1)).map((slot, index) => {
-              if (!slot) return <div className="storage-bin storage-bin-missing" key={`${selectedRack}-${level}-${index + 1}`}><strong>{selectedRack}-T{level}-{String(index + 1).padStart(2, "0")}</strong><span>0/50</span><small>Ô chưa khởi tạo</small></div>;
+            return <div className="storage-level-row" key={level}><strong className="storage-level-label">Tầng {level}</strong><div className="storage-bin-grid" style={{ gridTemplateColumns: `repeat(${Math.min(selectedRackInfo?.soOViTang ?? 1, 8)}, minmax(82px, 1fr))` }}>{Array.from({ length: selectedRackInfo?.soOViTang ?? 0 }, (_, index) => levelSlots.find(slot => slot.viTriO === index + 1)).map((slot, index) => {
+              if (!slot) return <div className="storage-bin storage-bin-missing" key={`${selectedRack}-${level}-${index + 1}`}><strong>{selectedRack}-T{level}-{String(index + 1).padStart(2, "0")}</strong><span>0/{selectedRackInfo?.sucChuaMoiO ?? 0}</span><small>Ô chưa khởi tạo</small></div>;
               const quantity = occupancy(slot);
-              const percent = slot.sucChua ? Math.min(100, Math.round(quantity / slot.sucChua * 100)) : 0;
-              const status = quantity === 0 ? "empty" : percent >= 100 ? "full" : percent >= 80 ? "near" : "normal";
+              const ratio = slot.sucChua ? quantity / slot.sucChua * 100 : 0;
+              const percent = Math.min(100, Math.round(ratio));
+              const status = ratio === 0 ? "empty" : ratio >= 100 ? "full" : ratio > 80 ? "near" : "normal";
               return <button type="button" key={slot.maViTri} className={`storage-bin storage-bin-${status} ${selectedSlotCode === slot.maViTriCode ? "storage-bin-selected" : ""}`} onClick={() => { setSelectedSlotCode(slot.maViTriCode); setDestination(""); }}>
                 <strong>{slot.maViTriCode}</strong><span>{quantity}/{slot.sucChua} sản phẩm</span><small>{slotProductsCount(products, slot.maViTriCode)} mã hàng</small><i><b style={{ width: `${percent}%` }} /></i>
               </button>;
             })}</div></div>;
           })}
-          <div className="storage-legend"><span><i className="legend-empty"/>Trống</span><span><i className="legend-normal"/>Bình thường</span><span><i className="legend-near"/>Sắp đầy</span><span><i className="legend-full"/>Đầy</span></div>
+          <div className="storage-legend"><span><i className="legend-empty"/>Trống</span><span><i className="legend-normal"/>Bình thường</span><span><i className="legend-near"/>Sắp đầy</span><span><i className="legend-full"/>Đầy</span></div></>}
         </section>
 
-        {selectedSlot && <section className="panel data-panel storage-details">
-          <div className="panel-heading"><div><h2>Chi tiết ô vị trí: {selectedSlot.maViTriCode}</h2><p>Khu {selectedSlot.khuVuc} · tầng {selectedSlot.tang} · ô {selectedSlot.viTriO} · sức chứa {selectedSlot.sucChua}</p></div><button type="button" className="text-button" onClick={() => setSelectedSlotCode(null)}>Đóng</button></div>
+        {selectedSlot && <div className="modal-backdrop storage-slot-modal-backdrop"
+          onMouseDown={event => { if (event.target === event.currentTarget) { setSelectedSlotCode(null); setDestination(""); } }}>
+          <section className="details-modal storage-details storage-slot-modal" role="dialog" aria-modal="true" aria-labelledby="storage-slot-title">
+          <div className="panel-heading"><div><h2 id="storage-slot-title">Chi tiết ô vị trí: {selectedSlot.maViTriCode}</h2><p>Khu {selectedSlot.khuVuc} · tầng {selectedSlot.tang} · ô {selectedSlot.viTriO} · sức chứa {selectedSlot.sucChua}</p></div><button type="button" className="text-button" onClick={() => { setSelectedSlotCode(null); setDestination(""); }}>Đóng</button></div>
           {slotProducts.length ? <>
             <div className="table-wrap"><table><thead><tr><th>Mã hàng</th><th>Tên hàng hóa</th><th>Số lượng</th><th>Danh mục</th></tr></thead><tbody>{slotProducts.map(product => <tr key={product.maHH}><td>#{product.maHH}</td><td>{product.tenHH}</td><td>{product.soLuongTon} {product.donViTinh}</td><td>{product.tenDM}</td></tr>)}</tbody></table></div>
-            {canManage && slotProducts.map(product => <div className="storage-move-row" key={`move-${product.maHH}`}><label className="field"><span>Chuyển sản phẩm sang vị trí</span><select value={destination} onChange={event => setDestination(event.target.value)}><option value="">Chọn vị trí còn trống</option>{slots.filter(slot => !products.some(item => item.maHH !== product.maHH && item.viTriKe?.toLocaleUpperCase("vi") === slot.maViTriCode.toLocaleUpperCase("vi")) && slot.maViTriCode !== product.viTriKe).map(slot => <option key={slot.maViTri} value={slot.maViTriCode}>{slot.maViTriCode} · sức chứa {slot.sucChua}</option>)}</select></label><button type="button" className="button button-primary" disabled={!destination || saving} onClick={() => void moveProduct(product)}>{saving ? "Đang chuyển..." : "Chuyển vị trí"}</button></div>)}
+            {canManage && slotProducts.map(product => <div className="storage-move-row" key={`move-${product.maHH}`}><label className="field"><span>Chuyển sản phẩm sang vị trí</span><select value={destination} onChange={event => setDestination(event.target.value)}><option value="">Chọn vị trí còn trống</option>{slots.filter(slot => (!slot.danhMucChoPhep?.length || slot.danhMucChoPhep.includes(product.maDM ?? -1)) && !products.some(item => item.maHH !== product.maHH && item.viTriKe?.toLocaleUpperCase("vi") === slot.maViTriCode.toLocaleUpperCase("vi")) && slot.maViTriCode !== product.viTriKe).map(slot => <option key={slot.maViTri} value={slot.maViTriCode}>{slot.maViTriCode} · sức chứa {slot.sucChua}</option>)}</select></label><button type="button" className="button button-primary" disabled={!destination || saving} onClick={() => void moveProduct(product)}>{saving ? "Đang chuyển..." : "Chuyển vị trí"}</button></div>)}
           </> : <EmptyState message="Ô kệ này hiện chưa có sản phẩm." />}
-        </section>}
+          </section>
+        </div>}
       </div>
     </section>
+    {rackFormOpen && <div className="modal-backdrop storage-rack-modal-backdrop"
+      onMouseDown={event => { if (!saving && event.target === event.currentTarget) { setRackFormOpen(false); setEditingRack(null); } }}>
+      <section className="details-modal storage-rack-modal" role="dialog" aria-modal="true" aria-labelledby="storage-rack-title">
+        <div className="panel-heading">
+          <div><h2 id="storage-rack-title">{editingRack ? `Sửa kệ ${editingRack}` : "Thêm kệ lưu trữ"}</h2></div>
+          <button type="button" className="text-button" disabled={saving} onClick={() => { setRackFormOpen(false); setEditingRack(null); }}>Đóng</button>
+        </div>
+        <form className="storage-rack-form" onSubmit={event => { event.preventDefault(); void saveRack(); }}>
+          <label className="field">
+            <span>Mã kệ *</span>
+            <input required maxLength={20} pattern="[A-Za-z0-9]+" placeholder="Ví dụ: A1" value={newRack.maKe} readOnly={!!editingRack}
+              onChange={event => setNewRack(current => ({ ...current, maKe: event.target.value }))} />
+          </label>
+          <div className="storage-rack-form-grid">
+            <label className="field">
+              <span>Số tầng *</span>
+              <input required type="number" min={1} max={50} step={1} value={newRack.soTang}
+                onChange={event => setNewRack(current => ({ ...current, soTang: event.target.value }))} />
+            </label>
+            <label className="field">
+              <span>Số ô mỗi tầng *</span>
+              <input required type="number" min={1} max={50} step={1} value={newRack.soOViTang}
+                onChange={event => setNewRack(current => ({ ...current, soOViTang: event.target.value }))} />
+            </label>
+          </div>
+          <label className="field">
+            <span>Sức chứa tối đa mỗi ô *</span>
+            <input required type="number" min={1} max={100000} step={1} value={newRack.sucChuaMoiO}
+              onChange={event => setNewRack(current => ({ ...current, sucChuaMoiO: event.target.value }))} />
+          </label>
+          <fieldset className="storage-category-field">
+            <legend>Danh mục hàng hóa được phép lưu trữ</legend>
+            <div className="storage-category-options">
+              {categories.map(category => <label key={category.maDM} className="storage-category-option">
+                <input type="checkbox" checked={newRack.danhMucChoPhep.includes(category.maDM)}
+                  onChange={event => setNewRack(current => ({
+                    ...current,
+                    danhMucChoPhep: event.target.checked
+                      ? [...current.danhMucChoPhep, category.maDM]
+                      : current.danhMucChoPhep.filter(id => id !== category.maDM),
+                  }))} />
+                <span>{category.tenDM}</span>
+              </label>)}
+              {!categories.length && <small>Chưa có danh mục hoạt động. Để trống đồng nghĩa kệ nhận mọi danh mục.</small>}
+            </div>
+            <small>Không chọn danh mục nào nghĩa là kệ nhận mọi danh mục.</small>
+          </fieldset>
+          {editingRack && <small className="storage-edit-note">Không thể giảm kích thước nếu các ô bị bỏ đang chứa hàng. Danh mục cũng không thể đổi theo cách làm sai điều kiện lưu trữ của hàng hiện có.</small>}
+          <div className="storage-rack-summary">
+            <strong>{(Number(newRack.soTang) || 0) * (Number(newRack.soOViTang) || 0)}</strong><span>ô</span>
+            <strong>{(Number(newRack.soTang) || 0) * (Number(newRack.soOViTang) || 0) * (Number(newRack.sucChuaMoiO) || 0)}</strong><span>sản phẩm sức chứa</span>
+          </div>
+          <div className="wms-actions">
+            <button type="button" className="button button-secondary" disabled={saving} onClick={() => { setRackFormOpen(false); setEditingRack(null); }}>Hủy</button>
+            <button type="submit" className="button button-primary" disabled={saving || !newRack.maKe.trim()}>
+              {saving ? "Đang lưu..." : editingRack ? "Lưu thay đổi" : "Tạo kệ"}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>}
   </section>;
 }
 
@@ -890,9 +1105,26 @@ function InventoryPage() {
 
   const existing = products.find((product) => product.maHH === editingId);
   const shownImage = preview || (!removeImage && existing?.hinhAnh);
-  const selectedLocationOccupied = products.some((product) =>
-    product.maHH !== editingId && product.viTriKe?.toLocaleUpperCase("vi") === values.viTriKe.toLocaleUpperCase("vi")
-  );
+  const productStorageRacks = (product: Product) => {
+    const rackNames = new Set<string>();
+    const addLocation = (code?: string | null) => {
+      if (!code) return;
+      const normalizedCode = code.toLocaleUpperCase("vi");
+      const slot = locations.find(item => item.maViTriCode.toLocaleUpperCase("vi") === normalizedCode);
+      const rack = slot?.maKe
+        ?? locations.find(item => item.maKe.toLocaleUpperCase("vi") === normalizedCode)?.maKe
+        ?? /^(.*)-T\d+-\d+$/i.exec(code)?.[1]
+        ?? code;
+      rackNames.add(rack);
+    };
+    const activeLots = product.maHH
+      ? lots.filter(lot => lot.maHH === product.maHH && lot.conLai > 0)
+      : [];
+    activeLots.forEach(lot => addLocation(lot.viTri));
+    const trackedQuantity = activeLots.reduce((total, lot) => total + lot.conLai, 0);
+    if (product.soLuongTon > trackedQuantity) addLocation(product.viTriKe);
+    return [...rackNames].sort((first, second) => first.localeCompare(second, "vi", { numeric: true })).join(", ") || "—";
+  };
   const { expiring, overCapacity } = inventoryAlertSets(products, lots, locations);
   const matchesFilter = (product: Product, filter: InventoryFilter) => {
     if (filter === "all") return true;
@@ -951,7 +1183,7 @@ function InventoryPage() {
                     {product.maHH && expiring.has(product.maHH) && <span className="inventory-status expiry">Sắp hết hạn</span>}
                     {product.maHH && overCapacity.has(product.maHH) && <span className="inventory-status over">Vượt sức chứa</span>}
                     {product.soLuongTon > 5 && !expiring.has(product.maHH ?? "") && !overCapacity.has(product.maHH ?? "") && <span className="inventory-status normal">Còn hàng</span>}
-                  </div></td><td>{product.tenDM}</td><td>{product.viTriKe || "—"}</td><td>{product.trangThai}</td>
+                  </div></td><td>{product.tenDM}</td><td>{productStorageRacks(product)}</td><td>{product.trangThai}</td>
                   <td><div className="row-actions">
                     <button type="button" className="text-button" disabled={saving} onClick={() => startEdit(product)}>Sửa</button>
                     <button type="button" className="text-button text-danger" disabled={saving} onClick={() => void remove(product)}>Xóa</button>
@@ -1002,23 +1234,6 @@ function InventoryPage() {
               )}
               {categories.map(({ maDM, tenDM }) => <option key={maDM} value={tenDM}>{tenDM}</option>)}
             </select>
-          </label>
-          <label className="field">
-            <span>Vị trí kệ *</span>
-            <select required value={values.viTriKe} onChange={(event) => setValues((current) => ({ ...current, viTriKe: event.target.value }))}>
-              <option value="">Chọn vị trí</option>
-              {locations.map((location) => {
-                const locationCode = location.maViTriCode;
-                const occupied = products.some((product) =>
-                  product.viTriKe?.toLocaleUpperCase("vi") === locationCode.toLocaleUpperCase("vi")
-                  && product.maHH !== editingId
-                );
-                return <option key={location.maViTri} value={locationCode} disabled={occupied}>{locationCode} — {occupied ? "Đã có sản phẩm" : "Trống"}</option>;
-              })}
-            </select>
-            {values.viTriKe && <small className={selectedLocationOccupied ? "location-occupied" : "location-empty"}>
-              {selectedLocationOccupied ? "Đã có sản phẩm" : "Trống"}
-            </small>}
           </label>
           <div className="field">
             <label htmlFor="product-image">Hình ảnh</label>

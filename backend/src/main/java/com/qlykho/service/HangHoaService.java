@@ -2,8 +2,11 @@ package com.qlykho.service;
 
 import com.qlykho.entity.DanhMuc;
 import com.qlykho.entity.HangHoa;
+import com.qlykho.entity.KeLuuTru;
+import com.qlykho.entity.ViTriKho;
 import com.qlykho.repository.DanhMucRepository;
 import com.qlykho.repository.HangHoaRepository;
+import com.qlykho.repository.KeLuuTruRepository;
 import com.qlykho.repository.ViTriKhoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -18,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 public class HangHoaService {
@@ -32,12 +36,15 @@ public class HangHoaService {
     private final ChiTietPhieuXuatRepository issues;
     private final AnhHangHoaService images;
     private final ViTriKhoRepository slots;
+    private final KeLuuTruRepository racks;
     private final NhatKyThaoTacService auditLogs;
 
     public HangHoaService(HangHoaRepository hangHoaRepository, DanhMucRepository danhMucRepository,
                           TonLoRepository lots, DongNhapKhoRepository receipts, ChiTietPhieuXuatRepository issues,
-                          AnhHangHoaService images, ViTriKhoRepository slots, NhatKyThaoTacService auditLogs) {
+                          AnhHangHoaService images, ViTriKhoRepository slots, KeLuuTruRepository racks,
+                          NhatKyThaoTacService auditLogs) {
         this.slots = slots;
+        this.racks = racks;
         this.images = images;
         this.auditLogs = auditLogs;
         this.lots = lots;
@@ -214,8 +221,14 @@ public class HangHoaService {
             hangHoa.setViTriKe(currentLocation);
             return;
         }
-        String slot = slots.findLockedByMaViTriCodeIgnoreCase(location.trim())
-                .orElseThrow(() -> new IllegalArgumentException("Vị trí kệ không tồn tại.")).getMaViTriCode();
+        ViTriKho destination = slots.findLockedByMaViTriCodeIgnoreCase(location.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Vị trí kệ không tồn tại."));
+        String slot = destination.getMaViTriCode();
+        Set<Integer> allowedCategories = racks.findById(destination.getMaKe())
+                .map(KeLuuTru::getDanhMucChoPhep).orElse(Set.of());
+        if (!allowedCategories.isEmpty() && !allowedCategories.contains(hangHoa.getMaDM())) {
+            throw new IllegalArgumentException("Kệ " + destination.getMaKe() + " không nhận danh mục của mặt hàng.");
+        }
         if (hangHoaRepository.existsByViTriKeIgnoreCase(slot) || lots.occupiedByOtherProduct(slot, hangHoa.getMaHH())) {
             throw new IllegalArgumentException("Vị trí kệ đã có sản phẩm.");
         }

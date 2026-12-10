@@ -107,7 +107,7 @@ cd backend
 mvn spring-boot:run
 ```
 
-Backend mặc định chạy cổng `8081`. `application.properties` có giá trị mặc định cho DB cục bộ và tùy chọn bootstrap admin; kiểm tra cấu hình trước khi chạy ở môi trường khác. Spring Boot tự cập nhật schema theo `spring.jpa.hibernate.ddl-auto=update`. `database/setup.sql` chỉ dùng khi chủ động muốn nạp dữ liệu mẫu; không phải bước bắt buộc của Docker build. File migration SKU chỉ dành cho database cũ và phải xem hướng dẫn ngay trong file trước khi chạy.
+Backend mặc định chạy cổng `8081`. `application.properties` có giá trị mặc định cho DB cục bộ và tùy chọn bootstrap admin; kiểm tra cấu hình trước khi chạy ở môi trường khác. Spring Boot tự cập nhật schema theo `spring.jpa.hibernate.ddl-auto=update`, sau đó nạp `database/setup.sql` khi khởi động từ thư mục gốc hoặc thư mục `backend`. Script có thể chạy lại và bỏ qua danh mục/sản phẩm đã có. Docker image không đóng gói script này nên không tự nạp dữ liệu mẫu. File migration SKU chỉ dành cho database cũ và phải xem hướng dẫn ngay trong file trước khi chạy.
 
 ## Build và triển khai Render
 

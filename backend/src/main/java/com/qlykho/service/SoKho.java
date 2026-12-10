@@ -12,14 +12,16 @@ import static com.qlykho.service.QuyTrinhKho.*;
 class SoKho {
     private final HangHoaRepository products;
     private final ViTriKhoRepository slots;
+    private final KeLuuTruRepository racks;
     private final TonLoRepository stock;
     private final PhanBoViTriNhapRepository locationAllocations;
     private final DongLayHangRepository picks;
 
-    SoKho(HangHoaRepository products, ViTriKhoRepository slots, TonLoRepository stock,
+    SoKho(HangHoaRepository products, ViTriKhoRepository slots, KeLuuTruRepository racks, TonLoRepository stock,
             PhanBoViTriNhapRepository locationAllocations, DongLayHangRepository picks) {
         this.products = products;
         this.slots = slots;
+        this.racks = racks;
         this.stock = stock;
         this.locationAllocations = locationAllocations;
         this.picks = picks;
@@ -45,6 +47,9 @@ class SoKho {
         require(!lines.isEmpty(), "Phiếu nhập chưa có hàng.");
         Map<String, HangHoa> items = lockProducts(lines.stream().map(DongNhapKho::getMaHH).toList());
         List<ViTriKho> locations = slots.lockAll();
+        Map<String, Set<Integer>> allowedCategories = racks.findAll().stream().collect(
+                java.util.stream.Collectors.toMap(rack -> rack.getMaKe().toUpperCase(Locale.ROOT),
+                        KeLuuTru::getDanhMucChoPhep, (first, second) -> first));
         Map<String, String> assigned = new HashMap<>();
         products.findAll().forEach(p -> {
             if (p.getViTriKe() != null) assigned.put(p.getViTriKe().toUpperCase(Locale.ROOT), p.getMaHH());
@@ -69,6 +74,7 @@ class SoKho {
                     String code = allocation.getMaViTriCode().toUpperCase(Locale.ROOT);
                     ViTriKho slot = locationsByCode.get(code);
                     require(slot != null, "Vị trí nhập không còn tồn tại: " + code);
+                    requireCategoryAllowed(slot, product, allowedCategories);
                     require(Objects.equals(assigned.getOrDefault(code, product.getMaHH()), product.getMaHH()),
                             "Vị trí " + code + " đã được dành cho mặt hàng khác.");
                     List<TonLo> lots = occupied.computeIfAbsent(code, k -> new ArrayList<>());
@@ -88,6 +94,7 @@ class SoKho {
             } else {
                 for (ViTriKho slot : ordered) {
                     String code = slot.getMaViTriCode().toUpperCase(Locale.ROOT);
+                    if (!categoryAllowed(slot, product, allowedCategories)) continue;
                     if (!Objects.equals(assigned.getOrDefault(code, product.getMaHH()), product.getMaHH())) continue;
                     List<TonLo> lots = occupied.computeIfAbsent(code, k -> new ArrayList<>());
                     if (lots.stream().anyMatch(l -> !l.getMaHH().equals(line.getMaHH())
@@ -123,6 +130,18 @@ class SoKho {
         lot.setSoLuongNhap(quantity);
         lot.setConLai(quantity);
         occupiedAtSlot.add(stock.save(lot));
+    }
+
+    private void requireCategoryAllowed(ViTriKho slot, HangHoa product,
+            Map<String, Set<Integer>> allowedCategories) {
+        require(categoryAllowed(slot, product, allowedCategories),
+                "Kệ " + slot.getMaKe() + " không nhận danh mục của mặt hàng.");
+    }
+
+    private boolean categoryAllowed(ViTriKho slot, HangHoa product,
+            Map<String, Set<Integer>> allowedCategories) {
+        Set<Integer> allowed = allowedCategories.getOrDefault(slot.getMaKe().toUpperCase(Locale.ROOT), Set.of());
+        return allowed.isEmpty() || allowed.contains(product.getMaDM());
     }
 
     private boolean eligible(TonLo lot, PhieuXuat issue) {

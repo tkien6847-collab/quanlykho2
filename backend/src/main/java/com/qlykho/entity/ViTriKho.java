@@ -7,6 +7,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.util.List;
+
 @Entity
 @Table(name = "VITRIKHO")
 public class ViTriKho {
@@ -33,6 +35,9 @@ public class ViTriKho {
     @Column(name = "SucChua", nullable = false)
     private Integer sucChua = 50;
 
+    @jakarta.persistence.Transient
+    private List<Integer> danhMucChoPhep = List.of();
+
     public ViTriKho() {}
     public Integer getMaViTri() { return maViTri; }
     public void setMaViTri(Integer maViTri) { this.maViTri = maViTri; }
@@ -48,4 +53,8 @@ public class ViTriKho {
     public void setViTriO(Integer viTriO) { this.viTriO = viTriO; }
     public Integer getSucChua() { return sucChua; }
     public void setSucChua(Integer sucChua) { this.sucChua = sucChua; }
+    public List<Integer> getDanhMucChoPhep() { return danhMucChoPhep; }
+    public void setDanhMucChoPhep(List<Integer> danhMucChoPhep) {
+        this.danhMucChoPhep = danhMucChoPhep == null ? List.of() : List.copyOf(danhMucChoPhep);
+    }
 }

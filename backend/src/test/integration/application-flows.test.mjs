@@ -67,8 +67,22 @@ test("partners, categories, product lookup and rack movement", async () => {
   await api("PATCH", categoryPath + "/trang-thai", manager, inactive);
   assert.ok(!(await api("GET", "danh-muc/lua-chon", staff)).some(c => c.maDM === category.maDM));
   await api("PATCH", categoryPath + "/trang-thai", manager, active);
-  const rack = await api("POST", "vi-tri-kho/day-ke", manager, { maKe: tag });
-  assert.equal(rack.length, 20);
+  const rack = await api("POST", "vi-tri-kho/day-ke", manager, {
+    maKe: tag, soTang: 2, soOViTang: 3, sucChuaMoiO: 40, danhMucChoPhep: [category.maDM],
+  });
+  assert.equal(rack.length, 6);
+  assert.ok(rack.some(slot => slot.maViTriCode === tag.toUpperCase() + "-T2-03"));
+  const rackPath = "vi-tri-kho/day-ke/" + tag;
+  const updatedRack = await api("PUT", rackPath, manager, {
+    maKe: tag, soTang: 2, soOViTang: 4, sucChuaMoiO: 45, danhMucChoPhep: [category.maDM],
+  });
+  assert.equal(updatedRack.length, 8);
+  assert.ok(updatedRack.some(slot => slot.maViTriCode === tag.toUpperCase() + "-T2-04"));
+  const rackSummary = (await api("GET", "vi-tri-kho/day-ke", manager)).find(item => item.maKe === tag.toUpperCase());
+  assert.equal(rackSummary.soTang, 2);
+  assert.equal(rackSummary.soOViTang, 4);
+  assert.equal(rackSummary.sucChuaMoiO, 45);
+  assert.deepEqual(rackSummary.danhMucChoPhep, [category.maDM]);
   const product = await api("POST", "hang-hoa", staff, { maHH: "flow-" + tag, tenHH: tag, tenDM: tag, donGia: 25, donViTinh: "Hộp", viTriKe: rack[0].maViTriCode }, 201);
   for (const path of ["hang-hoa/danh-muc/" + category.maDM, "hang-hoa/tra-cuu?" + new URLSearchParams({ tenDanhMuc: tag, trangThai: "Hết hàng" })]) {
     assert.ok((await api("GET", path, staff)).some(p => p.maHH === product.maHH));
@@ -79,7 +93,9 @@ test("partners, categories, product lookup and rack movement", async () => {
   const movePath = "vi-tri-kho/hang-hoa/" + product.maHH;
   await api("PATCH", movePath, staff, destination, 403);
   assert.equal((await api("PATCH", movePath, manager, destination)).viTriKe, destination.maViTriCode);
-  const rackPath = "vi-tri-kho/day-ke/" + tag;
+  await api("PUT", rackPath, manager, {
+    maKe: tag, soTang: 1, soOViTang: 1, sucChuaMoiO: 45, danhMucChoPhep: [category.maDM],
+  }, 400);
   await api("DELETE", rackPath, manager, undefined, 400);
   await api("DELETE", "hang-hoa/" + product.maHH, staff, undefined, 204);
   await api("DELETE", rackPath, manager, undefined, 200);

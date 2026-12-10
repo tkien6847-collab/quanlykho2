@@ -19,6 +19,7 @@ public class PhieuNhapService {
     private final DongNhapKhoRepository details;
     private final PhanBoViTriNhapRepository locationAllocations;
     private final ViTriKhoRepository locations;
+    private final KeLuuTruRepository racks;
     private final HangHoaRepository products;
     private final DanhMucRepository categories;
     private final QuyTrinhKho rules;
@@ -27,12 +28,13 @@ public class PhieuNhapService {
 
     public PhieuNhapService(PhieuNhapRepository documents, DongNhapKhoRepository details,
             PhanBoViTriNhapRepository locationAllocations, ViTriKhoRepository locations,
-            HangHoaRepository products, DanhMucRepository categories, QuyTrinhKho rules,
+            KeLuuTruRepository racks, HangHoaRepository products, DanhMucRepository categories, QuyTrinhKho rules,
             SoKho ledger, NhatKyThaoTacService auditLogs) {
         this.documents = documents;
         this.details = details;
         this.locationAllocations = locationAllocations;
         this.locations = locations;
+        this.racks = racks;
         this.products = products;
         this.categories = categories;
         this.rules = rules;
@@ -81,10 +83,10 @@ public class PhieuNhapService {
             String productCode = line.maHH() == null ? "" : line.maHH().strip();
             validateLine(productCode, line.soLuongNhap(), line.donGiaNhap());
             requireText(productCode, 128, "Mã hàng hóa không được để trống và tối đa 128 ký tự.");
-            products.findById(productCode).orElseGet(() -> createProduct(line, productCode));
+            HangHoa product = products.findById(productCode).orElseGet(() -> createProduct(line, productCode));
             requireText(line.maLo(), 60, "Cần nhập mã lô (tối đa 60 ký tự).");
             require(line.tinhTrang() != null && Set.of(DAT, LOI, HONG).contains(line.tinhTrang()), "Cần chọn tình trạng hàng.");
-            validateLocationAllocations(line);
+            validateLocationAllocations(line, product);
             DongNhapKho row = new DongNhapKho();
             row.setMaPN(receipt.getMaPN());
             row.setMaHH(productCode);
@@ -146,7 +148,7 @@ public class PhieuNhapService {
         return saved;
     }
 
-    private void validateLocationAllocations(ChiTietPhieuNhapRequest line) {
+    private void validateLocationAllocations(ChiTietPhieuNhapRequest line, HangHoa product) {
         List<PhanBoViTriNhapRequest> allocations = line.phanBoViTri();
         if (allocations == null || allocations.isEmpty()) return;
         Set<String> selectedCodes = new HashSet<>();
@@ -157,11 +159,20 @@ public class PhieuNhapService {
             String code = allocation.maViTriCode() == null ? "" : allocation.maViTriCode().trim();
             requireText(code, 50, "Mã vị trí nhập không hợp lệ.");
             require(selectedCodes.add(code.toUpperCase(Locale.ROOT)), "Không chọn trùng vị trí nhập.");
-            require(locations.findByMaViTriCodeIgnoreCase(code).isPresent(), "Vị trí nhập không tồn tại: " + code);
+            ViTriKho slot = locations.findByMaViTriCodeIgnoreCase(code)
+                    .orElseThrow(() -> new IllegalArgumentException("Vị trí nhập không tồn tại: " + code));
+            requireCategoryAllowed(slot, product.getMaDM());
             allocatedQuantity += allocation.soLuong();
         }
         require(allocatedQuantity == line.soLuongNhap(),
                 "Tổng số lượng phân bổ vị trí phải bằng số lượng nhập của mặt hàng.");
+    }
+
+    private void requireCategoryAllowed(ViTriKho slot, Integer categoryId) {
+        Set<Integer> allowed = racks.findById(slot.getMaKe())
+                .map(KeLuuTru::getDanhMucChoPhep).orElse(Set.of());
+        require(allowed.isEmpty() || allowed.contains(categoryId),
+                "Kệ " + slot.getMaKe() + " không nhận danh mục của mặt hàng.");
     }
 
     public PhieuNhap guiDuyet(Integer id, Integer staff) {

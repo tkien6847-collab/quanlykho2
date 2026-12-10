@@ -209,5 +209,14 @@ export interface StorageSlot {
   tang: number;
   viTriO: number;
   sucChua: number;
+  danhMucChoPhep?: number[];
+}
+
+export interface StorageRack {
+  maKe: string;
+  soTang: number;
+  soOViTang: number;
+  sucChuaMoiO: number;
+  danhMucChoPhep: number[];
 }
 

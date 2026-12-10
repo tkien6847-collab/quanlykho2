@@ -39,6 +39,7 @@ type SlotOption = {
   occupied: StockLot[];
   available: number;
   maxForRow: number;
+  sameCategory: boolean;
   sameProduct: boolean;
   sameRack: boolean;
   compatible: boolean;
@@ -284,17 +285,21 @@ export default function DocumentForm({ inbound, catalog, doc, lines, busy, save,
       const compatibleHome = !homeProduct || homeProduct === row.product.trim();
       const compatibleLots = occupied.length === 0 || occupied.every(lot =>
         lot.maHH === row.product.trim() && lot.tinhTrang === row.condition);
+      const productCategoryId = Number(row.categoryId || catalog.products.find(product => product.maHH === row.product.trim())?.maDM);
+      const compatibleCategory = !slot.danhMucChoPhep?.length || slot.danhMucChoPhep.includes(productCategoryId);
+      const sameCategory = !!slot.danhMucChoPhep?.includes(productCategoryId);
       const conflictingPlannedRow = rows.some((otherRow, otherIndex) =>
         otherIndex !== rowIndex
         && Number(otherRow.allocations[slot.maViTriCode] || 0) > 0
         && (otherRow.product.trim() !== row.product.trim() || otherRow.condition !== row.condition));
-      const compatible = compatibleHome && compatibleLots && !conflictingPlannedRow;
+      const compatible = compatibleHome && compatibleLots && compatibleCategory && !conflictingPlannedRow;
       const available = Math.max(0, slot.sucChua - occupiedQuantity - selectedByOtherRows);
       return {
         slot,
         occupied,
         available,
         maxForRow: Math.max(0, available + selectedHere),
+        sameCategory,
         sameProduct: occupied.length > 0 && occupied.every(lot => lot.maHH === row.product.trim()),
         sameRack: !!preferredRack && slot.maKe === preferredRack,
         compatible,
@@ -304,7 +309,8 @@ export default function DocumentForm({ inbound, catalog, doc, lines, busy, save,
       option.compatible && option.maxForRow > 0
       || Number(row.allocations[option.slot.maViTriCode] || 0) > 0
     ).sort((left, right) =>
-      Number(right.sameProduct) - Number(left.sameProduct)
+      Number(right.sameCategory) - Number(left.sameCategory)
+      || Number(right.sameProduct) - Number(left.sameProduct)
       || Number(right.sameRack) - Number(left.sameRack)
       || left.slot.maViTriCode.localeCompare(right.slot.maViTriCode, "vi", { numeric: true }));
   }
