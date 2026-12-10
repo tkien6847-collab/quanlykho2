@@ -59,7 +59,6 @@ export default function ProfilePage() {
 
   return (
     <section className="workspace-page">
-      <div className="page-heading"><h1>Thông tin cá nhân</h1></div>
       <section className="panel form-panel profile-panel">
         {loading && <div className="loading-state" role="status">Đang tải thông tin cá nhân…</div>}
         {error && <div className="alert alert-error" role="alert">{error}</div>}

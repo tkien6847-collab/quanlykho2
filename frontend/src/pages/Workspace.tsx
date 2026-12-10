@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { QRCodeSVG } from "qrcode.react";
 import { apiRequest } from "../services/api";
 import CategoryPage from "./CategoryPage";
 import AuditLogsPage from "./AuditLogsPage";
 import DirectoryList, { type DirectoryConfig } from "../components/DirectoryList";
+import QRScanner from "../components/QRScanner";
 import DocumentPage from "./DocumentPage";
 import ProfilePage from "./ProfilePage";
 import { normalizeSearch } from "../utils/search";
@@ -30,18 +32,6 @@ interface WorkspaceProps {
   role: Role;
   employeeId: number;
   onNavigate: (page: PageId) => void;
-}
-
-function PageHeading({ title, description }: { title: string; description: string }) {
-  return (
-    <div className="page-heading">
-      <div>
-        <div className="breadcrumb">Kho hàng <span>/</span> Workspace</div>
-        <h1>{title}</h1>
-        <p>{description}</p>
-      </div>
-    </div>
-  );
 }
 
 function EmptyState({ message }: { message: string }) {
@@ -145,7 +135,7 @@ function AccountsPage() {
       setSaving(false);
     }
   };
-  return <section className="workspace-page"><PageHeading title="Quản lý tài khoản" description=""/>{(error||notice)&&<div className={`alert ${error?'alert-error':'alert-success'}`}>{error||notice}</div>}
+  return <section className="workspace-page">{(error||notice)&&<div className={`alert ${error?'alert-error':'alert-success'}`}>{error||notice}</div>}
     <section className="panel data-panel account-list-panel"><div className="account-toolbar"><h2>Danh sách tài khoản</h2><div className="account-tools"><label className="account-search"><span>⌕</span><input value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}} placeholder="Tìm theo tên" /></label><select className="account-filter-select" aria-label="Lọc tài khoản theo trạng thái" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}><option value="">Tất cả trạng thái</option><option value="Hoạt động">Hoạt động</option><option value="Ngừng hoạt động">Ngừng hoạt động</option></select><button type="button" className="button button-primary" onClick={openAccountForm}>+ Tạo tài khoản</button></div></div>
     <div className="account-role-filters" role="group" aria-label="Lọc tài khoản theo vai trò">
       {([
@@ -478,7 +468,6 @@ function ReportsPage() {
   const monthlyOutbound = applied ? applied.soLuongXuat : report?.soLuongXuatTrongThang ?? 0;
 
   return <section className="workspace-page">
-    <PageHeading title="Thống kê & báo cáo" description="Theo dõi lượng hàng nhập, xuất và biến động tồn kho." />
     <section className="panel data-panel report-summary-panel">
       <div className="panel-heading">
         <div><h2>Báo cáo nhập / xuất</h2><p>Lọc số liệu theo ngày, tháng và danh mục.</p></div>
@@ -552,14 +541,13 @@ function InventoryValueChart({ report }: { report: InventoryValueReport }) {
 function ManageInboundOutboundPage() {
   const [activeTab, setActiveTab] = useState<"inbound" | "outbound">("inbound");
   return <section className="workspace-page">
-    <PageHeading title="Quản lý nhập xuất" description="Chọn tab để xem danh sách phiếu cần duyệt." />
     <div className="tabs inventory-tabs" role="tablist" aria-label="Loại phiếu cần duyệt">
       <button type="button" role="tab" aria-selected={activeTab === "inbound"} className={activeTab === "inbound" ? "tab-active" : ""} onClick={() => setActiveTab("inbound")}>Duyệt nhập</button>
       <button type="button" role="tab" aria-selected={activeTab === "outbound"} className={activeTab === "outbound" ? "tab-active" : ""} onClick={() => setActiveTab("outbound")}>Duyệt xuất</button>
     </div>
     {activeTab === "inbound"
-      ? <DocumentPage key="approve-inbound" kind="inbound" approval showHeading={false} />
-      : <DocumentPage key="approve-outbound" kind="outbound" approval showHeading={false} />}
+      ? <DocumentPage key="approve-inbound" kind="inbound" approval />
+      : <DocumentPage key="approve-outbound" kind="outbound" approval />}
   </section>;
 }
 
@@ -577,7 +565,6 @@ function StoragePage({ canManage }: { canManage: boolean }) {
   const [notice, setNotice] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [occupancyFilter, setOccupancyFilter] = useState<"all" | "empty" | "normal" | "near" | "full">("all");
-  const [rackView, setRackView] = useState<"map" | "products">("map");
   const [rackFormOpen, setRackFormOpen] = useState(false);
   const [newRack, setNewRack] = useState({ maKe: "", soTang: "4", soOViTang: "5", sucChuaMoiO: "50", danhMucChoPhep: [] as number[] });
   const [rackPage, setRackPage] = useState(1);
@@ -626,10 +613,6 @@ function StoragePage({ canManage }: { canManage: boolean }) {
   const selectedRackInfo = rackConfigs.find(rack => rack.maKe === selectedRack);
   const selectedSlot = slots.find(slot => slot.maViTriCode === selectedSlotCode) ?? null;
   const slotProducts = selectedSlot ? products.filter(product => product.viTriKe?.toLocaleUpperCase("vi") === selectedSlot.maViTriCode.toLocaleUpperCase("vi")) : [];
-  const rackSlotCodes = new Set(rackSlots.map(slot => slot.maViTriCode.toLocaleUpperCase("vi")));
-  const rackProducts = products
-    .filter(product => product.viTriKe && rackSlotCodes.has(product.viTriKe.toLocaleUpperCase("vi")))
-    .sort((first, second) => first.tenHH.localeCompare(second.tenHH, "vi", { numeric: true }));
   useEffect(() => {
     if (!selectedSlotCode) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -748,7 +731,6 @@ function StoragePage({ canManage }: { canManage: boolean }) {
   const pagedRacks = visibleRacks.slice((safeRackPage - 1) * 4, safeRackPage * 4);
 
   return <section className="workspace-page">
-    <PageHeading title="Vị trí lưu trữ" description="Chọn dãy kệ để xem sơ đồ tầng, sức chứa và hàng hóa đang lưu." />
     {(error || notice) && <div className={`alert ${error ? "alert-error" : "alert-success"}`} role={error ? "alert" : "status"}>{error || notice}</div>}
     <section className="storage-layout">
       <aside className="panel storage-filters">
@@ -788,7 +770,7 @@ function StoragePage({ canManage }: { canManage: boolean }) {
                 : stats.status === "near" ? "Sắp đầy" : "Đang sử dụng";
             return <article key={rack} className={`storage-rack-card ${selectedRack === rack ? "storage-rack-card-active" : ""}`}>
               <button type="button" className="storage-rack-card-select" aria-pressed={selectedRack === rack}
-                onClick={() => { setSelectedRack(rack); setSelectedSlotCode(null); setRackView("map"); }}>
+                onClick={() => { setSelectedRack(rack); setSelectedSlotCode(null); }}>
                 <span className="storage-rack-card-title"><strong>Kệ {rack}</strong><small className={`storage-rack-status storage-rack-status-${stats.status}`}>{statusLabel}</small></span>
                 <span className="storage-rack-categories"><strong>Danh mục:</strong> {categoryNames.join(", ")}</span>
                 <span className="storage-rack-meta">Sức chứa {stats.config?.sucChuaMoiO ?? stats.rackRows[0]?.sucChua ?? 0} sản phẩm/ô</span>
@@ -817,7 +799,7 @@ function StoragePage({ canManage }: { canManage: boolean }) {
 
       <div className="storage-main">
         <section className="panel data-panel storage-map-panel">
-          <div className="panel-heading"><div><h2>{selectedRack ? `Sơ đồ kệ ${selectedRack}` : "Sơ đồ kệ"}{rackSlots[0] ? ` (${rackSlots[0].khuVuc})` : ""}</h2><p>{selectedRackInfo?.danhMucChoPhep.length ? `Danh mục: ${selectedRackInfo.danhMucChoPhep.map(id => categories.find(category => category.maDM === id)?.tenDM ?? `#${id}`).join(", ")}` : selectedRack ? "Kệ cho phép lưu mọi danh mục." : "Chọn một kệ để xem sơ đồ tầng, sức chứa và hàng hóa."}</p></div><button type="button" className="button button-secondary" onClick={() => void load()} disabled={loading}>Làm mới</button></div>
+          <div className="panel-heading"><div><h2>{selectedRack ? `Sơ đồ kệ ${selectedRack}` : "Sơ đồ kệ"}{rackSlots[0] ? ` (${rackSlots[0].khuVuc})` : ""}</h2><p>{selectedRackInfo?.danhMucChoPhep.length ? `Danh mục: ${selectedRackInfo.danhMucChoPhep.map(id => categories.find(category => category.maDM === id)?.tenDM ?? `#${id}`).join(", ")}` : selectedRack ? "Kệ cho phép lưu mọi danh mục." : "Chọn một kệ để xem sơ đồ tầng và tình trạng sức chứa."}</p></div><button type="button" className="button button-secondary" onClick={() => void load()} disabled={loading}>Làm mới</button></div>
           {selectedRack && selectedRackInfo && <div className="storage-rack-overview">
             <div className="storage-rack-overview-categories">
               <strong>Danh mục lưu trữ</strong>
@@ -827,20 +809,8 @@ function StoragePage({ canManage }: { canManage: boolean }) {
             </div>
             <div className="storage-rack-overview-stat"><strong>{(selectedRackInfo.soTang * selectedRackInfo.soOViTang * selectedRackInfo.sucChuaMoiO).toLocaleString("vi-VN")}</strong><span>Sức chứa tối đa</span></div>
           </div>}
-          {selectedRack && <div className="tabs storage-view-tabs" role="tablist" aria-label="Nội dung kệ">
-            <button type="button" role="tab" aria-selected={rackView === "map"} className={rackView === "map" ? "tab-active" : ""}
-              onClick={() => setRackView("map")}>Sơ đồ vị trí</button>
-            <button type="button" role="tab" aria-selected={rackView === "products"} className={rackView === "products" ? "tab-active" : ""}
-              onClick={() => setRackView("products")}>Danh sách hàng hóa ({rackProducts.length})</button>
-          </div>}
           {!selectedRack ? <EmptyState message="Chọn một kệ trong danh sách để xem các tầng và ô lưu trữ." />
           : loading ? <div className="loading-state">Đang tải sơ đồ...</div>
-          : rackView === "products" ? rackProducts.length ? <div className="table-wrap"><table>
-            <thead><tr><th>Mã hàng</th><th>Tên hàng hóa</th><th>Danh mục</th><th>Vị trí</th><th>Số lượng</th></tr></thead>
-            <tbody>{rackProducts.map(product => <tr key={`${product.maHH}-${product.viTriKe}`}>
-              <td>#{product.maHH}</td><td>{product.tenHH}</td><td>{product.tenDM}</td><td>{product.viTriKe}</td><td>{product.soLuongTon} {product.donViTinh}</td>
-            </tr>)}</tbody>
-          </table></div> : <EmptyState message="Kệ này hiện chưa có hàng hóa." />
           : <>{Array.from({ length: selectedRackInfo?.soTang ?? 0 }, (_, index) => (selectedRackInfo?.soTang ?? 0) - index).map(level => {
             const levelSlots = rackSlots.filter(slot => slot.tang === level).sort((a, b) => a.viTriO - b.viTriO);
             return <div className="storage-level-row" key={level}><strong className="storage-level-label">Tầng {level}</strong><div className="storage-bin-grid" style={{ gridTemplateColumns: `repeat(${Math.min(selectedRackInfo?.soOViTang ?? 1, 8)}, minmax(82px, 1fr))` }}>{Array.from({ length: selectedRackInfo?.soOViTang ?? 0 }, (_, index) => levelSlots.find(slot => slot.viTriO === index + 1)).map((slot, index) => {
@@ -976,7 +946,14 @@ function InventoryPage() {
   const [lots, setLots] = useState<StockLot[]>([]);
   const [activeFilter, setActiveFilter] = useState<InventoryFilter>("all");
   const [currentPage, setCurrentPage] = useState(1);
+  const [productQuery, setProductQuery] = useState("");
+  const [productSearch, setProductSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [values, setValues] = useState({ maHH: "", tenHH: "", donViTinh: "", donGia: "", viTriKe: "", tenDM: "" });
+  const [qrValue, setQrValue] = useState("");
+  const [qrScannerOpen, setQrScannerOpen] = useState(false);
+  const [qrError, setQrError] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [removeImage, setRemoveImage] = useState(false);
   const [preview, setPreview] = useState("");
@@ -1026,6 +1003,8 @@ function InventoryPage() {
     setImageFile(null);
     setRemoveImage(false);
     setEditingId(null);
+    setQrValue("");
+    setQrError("");
     setShowForm(false);
   };
 
@@ -1033,6 +1012,8 @@ function InventoryPage() {
     setValues({ maHH: "", tenHH: "", donViTinh: "", donGia: "", viTriKe: "", tenDM: "" });
     setImageFile(null);
     setRemoveImage(false);
+    setQrValue("");
+    setQrError("");
     setEditingId(null);
     setError("");
     setNotice("");
@@ -1041,6 +1022,7 @@ function InventoryPage() {
 
   const startEdit = (product: Product) => {
     if (product.maHH === undefined) return;
+    setSelectedProduct(null);
     setValues({
       maHH: product.maHH,
       tenHH: product.tenHH,
@@ -1049,6 +1031,8 @@ function InventoryPage() {
       viTriKe: product.viTriKe ?? "",
       tenDM: product.tenDM,
     });
+    setQrValue(product.maQR ?? "");
+    setQrError("");
     setEditingId(product.maHH);
     setImageFile(null);
     setRemoveImage(false);
@@ -1071,6 +1055,7 @@ function InventoryPage() {
       viTriKe: values.viTriKe,
       trangThai: existing?.trangThai ?? "Hoạt động",
       tenDM: values.tenDM,
+      maQR: qrValue,
     };
 
     try {
@@ -1090,16 +1075,26 @@ function InventoryPage() {
     }
   };
 
-  const remove = async (product: Product) => {
-    if (product.maHH === undefined || !window.confirm(`Xóa hàng hóa "${product.tenHH}"?`)) return;
+  const toggleProductStatus = async (product: Product) => {
+    if (product.maHH === undefined) return;
+    const nextStatus = product.trangThai === "Hoạt động" ? "Ngừng hoạt động" : "Hoạt động";
+    if (!window.confirm(`${nextStatus === "Ngừng hoạt động" ? "Ngừng hoạt động" : "Kích hoạt lại"} hàng hóa "${product.tenHH}"?`)) return;
     setError("");
     setNotice("");
+    setSaving(true);
     try {
-      await apiRequest(`/api/hang-hoa/${encodeURIComponent(product.maHH)}`, { method: "DELETE" });
-      setNotice("Đã xóa hàng hóa.");
-      await load();
+      const updated = await apiRequest<Product>(`/api/hang-hoa/${encodeURIComponent(product.maHH)}/trang-thai`, {
+        method: "PATCH",
+        body: JSON.stringify({trangThai: nextStatus}),
+      });
+      const updatedProduct = {...product, ...updated, tenDM: updated.tenDM || product.tenDM};
+      setProducts(current => current.map(item => item.maHH === updatedProduct.maHH ? updatedProduct : item));
+      setSelectedProduct(current => current?.maHH === updatedProduct.maHH ? updatedProduct : current);
+      setNotice(nextStatus === "Ngừng hoạt động" ? "Đã chuyển hàng hóa sang ngừng hoạt động." : "Đã kích hoạt lại hàng hóa.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không thể xóa hàng hóa.");
+      setError(cause instanceof Error ? cause.message : "Không thể cập nhật trạng thái hàng hóa.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -1133,14 +1128,18 @@ function InventoryPage() {
     if (filter === "over") return product.maHH !== undefined && overCapacity.has(product.maHH);
     return product.soLuongTon === 0;
   };
+  const searchTerm = normalizeSearch(productSearch);
+  const searchedProducts = products.filter(product =>
+    normalizeSearch(product.tenHH).includes(searchTerm)
+      && (!categoryFilter || String(product.maDM ?? "") === categoryFilter));
   const filters: { id: InventoryFilter; label: string; icon: string; count: number }[] = [
-    { id: "all", label: "Tất cả", icon: "", count: products.length },
-    { id: "low", label: "Sắp hết hàng", icon: "⚠", count: products.filter((product) => matchesFilter(product, "low")).length },
-    { id: "expiry", label: "Sắp hết hạn", icon: "⌛", count: products.filter((product) => matchesFilter(product, "expiry")).length },
-    { id: "over", label: "Vượt ngưỡng tối đa", icon: "●", count: products.filter((product) => matchesFilter(product, "over")).length },
-    { id: "out", label: "Hết hàng", icon: "●", count: products.filter((product) => matchesFilter(product, "out")).length },
+    { id: "all", label: "Tất cả", icon: "", count: searchedProducts.length },
+    { id: "low", label: "Sắp hết hàng", icon: "⚠", count: searchedProducts.filter((product) => matchesFilter(product, "low")).length },
+    { id: "expiry", label: "Sắp hết hạn", icon: "⌛", count: searchedProducts.filter((product) => matchesFilter(product, "expiry")).length },
+    { id: "over", label: "Vượt ngưỡng tối đa", icon: "●", count: searchedProducts.filter((product) => matchesFilter(product, "over")).length },
+    { id: "out", label: "Hết hàng", icon: "●", count: searchedProducts.filter((product) => matchesFilter(product, "out")).length },
   ];
-  const filteredProducts = products.filter((product) => matchesFilter(product, activeFilter));
+  const filteredProducts = searchedProducts.filter((product) => matchesFilter(product, activeFilter));
   const pageCount = Math.max(1, Math.ceil(filteredProducts.length / 10));
   const safePage = Math.min(currentPage, pageCount);
   const visibleProducts = filteredProducts.slice((safePage - 1) * 10, safePage * 10);
@@ -1148,7 +1147,6 @@ function InventoryPage() {
 
   return (
     <section className="workspace-page">
-      <PageHeading title="Quản lý hàng hóa" description="Xem danh sách và thêm sản phẩm." />
       {(error || notice) && <div className={`alert ${error ? "alert-error" : "alert-success"}`} role={error ? "alert" : "status"}>{error || notice}</div>}
       <section className="panel data-panel">
         <div className="panel-heading">
@@ -1157,9 +1155,23 @@ function InventoryPage() {
             <button type="button" className="button button-secondary" onClick={startAdd} disabled={saving}>+ Thêm sản phẩm</button>
           </div>
         </div>
+        <form className="inventory-search-toolbar" onSubmit={event => {
+          event.preventDefault();
+          setProductSearch(productQuery.trim());
+          setCurrentPage(1);
+        }}>
+          <label className="field"><span>Tìm theo tên hàng hóa</span><input type="search" value={productQuery}
+            placeholder="Nhập tên hàng hóa" onChange={event => setProductQuery(event.target.value)} /></label>
+          <label className="field"><span>Lọc theo danh mục</span><select value={categoryFilter}
+            onChange={event => { setCategoryFilter(event.target.value); setCurrentPage(1); }}>
+            <option value="">Tất cả danh mục</option>
+            {categories.map(category => <option key={category.maDM} value={category.maDM}>{category.tenDM}</option>)}
+          </select></label>
+          <button type="submit" className="button button-primary">Tìm kiếm</button>
+        </form>
         <div className="inventory-filter-list" role="group" aria-label="Lọc hàng hóa theo tình trạng tồn kho">
           {filters.map((filter) => <button key={filter.id} type="button"
-            className={`inventory-filter !bg-transparent inventory-filter-${filter.id}${activeFilter === filter.id ? " inventory-filter-active" : ""}`}
+            className={`inventory-filter inventory-filter-${filter.id}${activeFilter === filter.id ? " inventory-filter-active" : ""}`}
             aria-pressed={activeFilter === filter.id}
             onClick={() => { setActiveFilter(filter.id); setCurrentPage(1); }}>
             {filter.icon && <span className="inventory-filter-icon" aria-hidden="true">{filter.icon}</span>}
@@ -1170,14 +1182,18 @@ function InventoryPage() {
         {loading ? <div className="loading-state">Đang tải...</div> : products.length === 0 ? (
           <EmptyState message="Chưa có hàng hóa." />
         ) : filteredProducts.length === 0 ? (
-          <EmptyState message="Không có hàng hóa thuộc tình trạng đã chọn." />
+          <EmptyState message={searchedProducts.length === 0 ? "Không tìm thấy hàng hóa phù hợp với tên hoặc danh mục." : "Không có hàng hóa thuộc tình trạng đã chọn."} />
         ) : (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Mã</th><th>Tên hàng hóa</th><th>Đơn vị</th><th>Đơn giá</th><th>Tồn kho</th><th>Tình trạng tồn</th><th>Danh mục</th><th>Vị trí</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+              <thead><tr><th>Mã</th><th>Tên hàng hóa</th><th>Đơn giá</th><th>Tồn kho</th><th>Tình trạng tồn</th><th>Danh mục</th><th>Vị trí</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>{visibleProducts.map((product) => (
                 <tr key={product.maHH}>
-                  <td>#{product.maHH}</td><td>{product.hinhAnh && <img className="product-thumbnail" src={product.hinhAnh} alt="" loading="lazy" />} {product.tenHH}</td><td>{product.donViTinh}</td><td>{product.donGia}</td>
+                  <td>#{product.maHH}</td><td className="inventory-product-cell">
+                    <button type="button" className="inventory-product-open" onClick={() => setSelectedProduct(product)}>
+                      {product.hinhAnh && <img className="product-thumbnail" src={product.hinhAnh} alt="" loading="lazy" />}
+                      <span>{product.tenHH}</span>
+                    </button></td><td>{product.donGia}</td>
                   <td>{product.soLuongTon}</td><td><div className="inventory-status-list">
                     {product.soLuongTon === 0 ? <span className="inventory-status out">Hết hàng</span> : product.soLuongTon <= 5 ? <span className="inventory-status low">Sắp hết hàng</span> : null}
                     {product.maHH && expiring.has(product.maHH) && <span className="inventory-status expiry">Sắp hết hạn</span>}
@@ -1186,7 +1202,8 @@ function InventoryPage() {
                   </div></td><td>{product.tenDM}</td><td>{productStorageRacks(product)}</td><td>{product.trangThai}</td>
                   <td><div className="row-actions">
                     <button type="button" className="text-button" disabled={saving} onClick={() => startEdit(product)}>Sửa</button>
-                    <button type="button" className="text-button text-danger" disabled={saving} onClick={() => void remove(product)}>Xóa</button>
+                    <button type="button" className={`text-button${product.trangThai === "Hoạt động" ? " text-danger" : ""}`} disabled={saving}
+                      onClick={() => void toggleProductStatus(product)}>{product.trangThai === "Hoạt động" ? "Ngừng hoạt động" : "Kích hoạt"}</button>
                   </div></td>
                 </tr>
               ))}</tbody>
@@ -1199,6 +1216,43 @@ function InventoryPage() {
           <button type="button" className="button button-secondary" disabled={safePage === pageCount} onClick={() => setCurrentPage((page) => page + 1)}>Sau</button>
         </div>}
       </section>
+      {selectedProduct && <div className="inventory-form-backdrop" onMouseDown={event => {
+        if (event.target === event.currentTarget) setSelectedProduct(null);
+      }}>
+        <section className="panel inventory-detail-panel" role="dialog" aria-modal="true" aria-labelledby="inventory-detail-title">
+          <div className="panel-heading">
+            <div><h2 id="inventory-detail-title">Chi tiết hàng hóa</h2></div>
+            <button type="button" className="text-button" onClick={() => setSelectedProduct(null)}>Đóng</button>
+          </div>
+          <div className="inventory-detail-content">
+            {selectedProduct.hinhAnh
+              ? <img className="inventory-detail-image" src={selectedProduct.hinhAnh} alt={`Ảnh ${selectedProduct.tenHH}`} />
+              : <div className="inventory-detail-image inventory-detail-image-empty">Chưa có hình ảnh</div>}
+            <dl className="inventory-detail-fields">
+              <div><dt>Tên hàng hóa</dt><dd>{selectedProduct.tenHH}</dd></div>
+              <div><dt>Mã hàng hóa</dt><dd>{selectedProduct.maHH || "—"}</dd></div>
+              <div><dt>Danh mục</dt><dd>{selectedProduct.tenDM || "—"}</dd></div>
+              <div><dt>Đơn vị tính</dt><dd>{selectedProduct.donViTinh || "—"}</dd></div>
+              <div><dt>Đơn giá</dt><dd>{selectedProduct.donGia}</dd></div>
+              <div><dt>Tồn kho</dt><dd>{selectedProduct.soLuongTon}</dd></div>
+              <div><dt>Vị trí</dt><dd>{productStorageRacks(selectedProduct)}</dd></div>
+              <div><dt>Trạng thái</dt><dd>{selectedProduct.trangThai}</dd></div>
+            </dl>
+          </div>
+          {selectedProduct.maQR && <section className="inventory-detail-qr">
+            <h3>QR đã lưu</h3>
+            <QRCodeSVG value={selectedProduct.maQR} size={180} level="M" includeMargin />
+            <details>
+              <summary>Xem nội dung QR</summary>
+              <code>{selectedProduct.maQR}</code>
+            </details>
+          </section>}
+          <div className="wms-actions">
+            <button type="button" className="button button-secondary" onClick={() => startEdit(selectedProduct)}>Sửa thông tin</button>
+            <button type="button" className="button button-primary" onClick={() => setSelectedProduct(null)}>Đóng</button>
+          </div>
+        </section>
+      </div>}
       {showForm && <div className="inventory-form-backdrop">
       <section className="panel form-panel inventory-form-panel" role="dialog" aria-modal="true" aria-labelledby="inventory-form-title" onKeyDown={(event) => { if (event.key === "Escape" && !saving) resetForm(); }}>
         <div className="panel-heading">
@@ -1247,12 +1301,32 @@ function InventoryPage() {
             {!imageFile && existing?.hinhAnh && <button className="text-button" type="button" disabled={saving}
               onClick={() => setRemoveImage(!removeImage)}>{removeImage ? "Giữ lại ảnh" : "Gỡ ảnh"}</button>}
           </div>
+          <div className="field form-span">
+            <label htmlFor="product-qr">Mã QR (không bắt buộc)</label>
+            <textarea id="product-qr" rows={3} maxLength={700} value={qrValue} disabled={saving}
+              aria-invalid={Boolean(qrError)}
+              placeholder="Quét QR hoặc dán nội dung mã vào đây"
+              onChange={event => { setQrValue(event.target.value); setQrError(""); }} />
+            <small>{qrError || "Mã QR sẽ được lưu cùng sản phẩm và hiển thị trong popup chi tiết."}</small>
+            <div className="row-actions">
+              <button type="button" className="button button-secondary" disabled={saving} onClick={() => { setQrError(""); setQrScannerOpen(true); }}>Quét QR</button>
+              {qrValue && <button type="button" className="text-button" disabled={saving} onClick={() => { setQrValue(""); setQrError(""); }}>Bỏ mã QR</button>}
+            </div>
+          </div>
           <div className="form-span inventory-form-actions">
             <button type="button" className="button button-secondary" disabled={saving} onClick={resetForm}>Hủy</button>
-            <button className="button button-primary" disabled={saving || !!imageError}>{saving ? "Đang lưu..." : editingId === null ? "Thêm sản phẩm" : "Lưu thay đổi"}</button>
+            <button className="button button-primary" disabled={saving || !!imageError || !!qrError || qrValue.length > 700}>{saving ? "Đang lưu..." : editingId === null ? "Thêm sản phẩm" : "Lưu thay đổi"}</button>
           </div>
         </form>
       </section></div>}
+      {qrScannerOpen && <QRScanner onDetected={value => {
+        if (value.length > 700) {
+          setQrError("Nội dung QR không được vượt quá 700 ký tự.");
+          return;
+        }
+        setQrValue(value);
+        setQrError("");
+      }} onClose={() => setQrScannerOpen(false)} />}
     </section>
   );
 }
@@ -1300,7 +1374,6 @@ const customersDirectory: DirectoryConfig<Customer> = {
 function PartnersPage() {
   const [selected, setSelected] = useState<"suppliers" | "customers">("suppliers");
   return <section className="workspace-page">
-    <div className="page-heading"><h1>Nhà cung cấp / Khách hàng</h1></div>
     <div className="tabs" role="tablist" aria-label="Loại đối tác">
       <button role="tab" aria-selected={selected === "suppliers"} className={selected === "suppliers" ? "tab-active" : ""} onClick={() => setSelected("suppliers")}>Nhà cung cấp</button>
       <button role="tab" aria-selected={selected === "customers"} className={selected === "customers" ? "tab-active" : ""} onClick={() => setSelected("customers")}>Khách hàng</button>

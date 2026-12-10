@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { Role } from "../types";
+import type { PageId, Role } from "../types";
 
 interface HeaderProps {
   role: Role;
+  activePage: PageId;
   username: string;
   onProfileClick: () => void;
   onLogout: () => void;
@@ -15,7 +16,24 @@ const roleLabels: Record<Role, string> = {
   employee: "Nhân viên",
 };
 
-export default function Header({ role, username, onProfileClick, onLogout, onMenuClick }: HeaderProps) {
+const pageTitles: Record<PageId, string> = {
+  dashboard: "Tổng quan",
+  profile: "Thông tin cá nhân",
+  accounts: "Quản lý tài khoản",
+  "audit-logs": "Nhật ký thao tác",
+  categories: "Quản lý danh mục",
+  inventory: "Quản lý hàng hóa",
+  partners: "Nhà cung cấp / Khách hàng",
+  reports: "Thống kê & báo cáo",
+  inbound: "Nhập kho",
+  outbound: "Xuất kho",
+  "approve-inbound": "Duyệt nhập kho",
+  "approve-outbound": "Duyệt xuất kho",
+  "manage-inout": "Quản lý nhập xuất",
+  storage: "Vị trí lưu trữ",
+};
+
+export default function Header({ role, activePage, username, onProfileClick, onLogout, onMenuClick }: HeaderProps) {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuId = useId();
   const accountMenuRef = useRef<HTMLDivElement>(null);
@@ -58,8 +76,7 @@ export default function Header({ role, username, onProfileClick, onLogout, onMen
         ☰
       </button>
       <div className="topbar-context">
-        <span className="topbar-context-label">KHÔNG GIAN LÀM VIỆC</span>
-        <strong>Quản lý kho</strong>
+        <strong>{pageTitles[activePage]}</strong>
       </div>
       <div className="topbar-actions account-menu" ref={accountMenuRef}>
         <button

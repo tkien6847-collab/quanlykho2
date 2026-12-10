@@ -139,7 +139,6 @@ export default function AuditLogsPage() {
 
   return (
     <section className="workspace-page">
-      <div className="page-heading"><h1>Nhật ký thao tác</h1></div>
       <section className="panel data-panel account-list-panel audit-log-panel">
         <div className="audit-toolbar">
           <label className="account-search">

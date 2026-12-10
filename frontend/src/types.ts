@@ -85,6 +85,7 @@ export interface Product {
   soLuongTon: number;
   viTriKe?: string;
   hinhAnh?: string;
+  maQR?: string | null;
   trangThai: string;
   tenDM: string;
   maDM?: number;
@@ -164,6 +165,7 @@ export interface StockLot {
   conLai: number;
   tinhTrang: string;
   hanSuDung: string | null;
+  ngayNhap?: string | null;
 }
 
 export interface WarehouseReport {

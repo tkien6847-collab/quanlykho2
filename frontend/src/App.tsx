@@ -98,6 +98,7 @@ export default function App() {
       <div className="main-shell">
         <Header
           role={role}
+          activePage={page}
           username={user.tenDangNhap}
           onProfileClick={() => navigate("profile")}
           onLogout={logout}

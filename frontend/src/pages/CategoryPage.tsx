@@ -94,7 +94,6 @@ export default function CategoryPage() {
   return (
     <section className="workspace-page category-workspace">
       <header className="category-toolbar">
-        <h1>Quản lý danh mục</h1>
         <form role="search" className="category-search" onSubmit={(event) => {
           event.preventDefault();
           setFilter(normalizeSearch(query));

@@ -53,6 +53,7 @@ type ScannedFields = {
   unit: string;
   productName: string;
 };
+type PendingScan = { scanned: ScannedFields; warnings: string[] };
 type NewCustomer = Pick<Customer, "hoTen" | "soDienThoai" | "email" | "diaChi">;
 const emptyNewCustomer: NewCustomer = {hoTen: "", soDienThoai: "", email: "", diaChi: ""};
 
@@ -141,6 +142,7 @@ export default function DocumentForm({ inbound, catalog, doc, lines, busy, save,
   const [loadingLocations, setLoadingLocations] = useState(false);
   const [flowError, setFlowError] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [pendingScan, setPendingScan] = useState<PendingScan | null>(null);
   const [expandedRacks, setExpandedRacks] = useState<Record<string, boolean>>({});
   const [customerCreateOpen, setCustomerCreateOpen] = useState(false);
   const [newCustomer, setNewCustomer] = useState<NewCustomer>(emptyNewCustomer);
@@ -207,16 +209,30 @@ export default function DocumentForm({ inbound, catalog, doc, lines, busy, save,
       const selectedCustomer = catalog.customers.find(item =>
         String(item.maKH) === scanned.customer
         || item.hoTen.toLocaleLowerCase("vi") === scanned.customer.toLocaleLowerCase("vi"));
-      if (selectedCustomer) {
-        setKind("Xuất bán");
-        setPartner(String(selectedCustomer.maKH));
-      } else {
+      if (!selectedCustomer) {
         warnings.push(`Không tìm thấy khách hàng "${scanned.customer}"; vui lòng chọn lại.`);
       }
     }
 
     if (product && scanned.unit && product.donViTinh.toLocaleLowerCase("vi") !== scanned.unit.toLocaleLowerCase("vi")) {
       warnings.push(`Đơn vị tính của mã hàng là "${product.donViTinh}", khác với mã quét.`);
+    }
+
+    setPendingScan({scanned, warnings});
+  }
+
+  function confirmScannedCode() {
+    if (!pendingScan) return;
+    const {scanned, warnings} = pendingScan;
+    const product = matchedProduct(scanned.code);
+    if (!inbound && scanned.customer) {
+      const selectedCustomer = catalog.customers.find(item =>
+        String(item.maKH) === scanned.customer
+        || item.hoTen.toLocaleLowerCase("vi") === scanned.customer.toLocaleLowerCase("vi"));
+      if (selectedCustomer) {
+        setKind("Xuất bán");
+        setPartner(String(selectedCustomer.maKH));
+      }
     }
 
     const nextNumber = Math.max(lotSequence, highestLotNumber(rows) + 1);
@@ -261,6 +277,7 @@ export default function DocumentForm({ inbound, catalog, doc, lines, busy, save,
       setLotSequence(Math.max(lotSequence, highestLotNumber(nextRows) + 1));
     }
     if (warnings.length) setFlowError(warnings.join(" "));
+    setPendingScan(null);
   }
 
   function slotOptions(rowIndex: number): SlotOption[] {
@@ -409,8 +426,7 @@ export default function DocumentForm({ inbound, catalog, doc, lines, busy, save,
     : catalog.customers.find(item => String(item.maKH) === partner)?.hoTen;
 
   return <>
-    <form className={`panel form-panel ${inbound ? "max-h-[calc(100dvh-2rem)] overflow-y-auto" : ""}`}
-    onSubmit={event => void submit(event)}>
+    <form className="panel form-panel document-form" onSubmit={event => void submit(event)}>
     <div className="panel-heading">
       <h2 id="document-form-title">{doc ? "Điều chỉnh phiếu" : inbound ? "Lập phiếu nhập" : "Yêu cầu xuất hàng"}</h2>
       <div className="flex flex-wrap items-center gap-2">
@@ -426,6 +442,32 @@ export default function DocumentForm({ inbound, catalog, doc, lines, busy, save,
       <p className="mb-0">Phiếu xuất dùng maKH, maHH, soLuongXuat và donGiaXuat. Quét nhiều QR để thêm hoặc cộng dồn số lượng.</p>
     </details>}
     {scannerOpen && <QRScanner onDetected={handleScannedCode} onClose={() => setScannerOpen(false)} />}
+    {pendingScan && <div className="document-scan-confirm-backdrop">
+      <section className="panel document-scan-confirm" role="dialog" aria-modal="true" aria-labelledby="scan-confirm-title">
+        <div className="panel-heading">
+          <div><h2 id="scan-confirm-title">Xác nhận thông tin QR</h2></div>
+          <button type="button" className="text-button" onClick={() => setPendingScan(null)}>Đóng</button>
+        </div>
+        {(() => {
+          const scannedProduct = matchedProduct(pendingScan.scanned.code);
+          return <div className="document-scan-summary">
+            <div><span>Mã hàng</span><strong>{pendingScan.scanned.code}</strong></div>
+            <div><span>Tên hàng</span><strong>{scannedProduct?.tenHH || pendingScan.scanned.productName || "Chưa có tên trong mã QR"}</strong></div>
+            <div><span>Danh mục</span><strong>{scannedProduct?.tenDM || "Chưa xác định"}</strong></div>
+            <div><span>Số lượng</span><strong>{pendingScan.scanned.quantity || "1"}</strong></div>
+            <div><span>Đơn giá</span><strong>{pendingScan.scanned.price || scannedProduct?.donGia || 0}</strong></div>
+            <div><span>Đơn vị</span><strong>{scannedProduct?.donViTinh || pendingScan.scanned.unit || "—"}</strong></div>
+            {inbound && <div><span>Hạn sử dụng</span><strong>{pendingScan.scanned.expiry || "Không có"}</strong></div>}
+            {!inbound && pendingScan.scanned.customer && <div><span>Khách hàng từ QR</span><strong>{pendingScan.scanned.customer}</strong></div>}
+            {pendingScan.warnings.map(warning => <p className="document-scan-warning" key={warning}>{warning}</p>)}
+          </div>;
+        })()}
+        <div className="wms-actions">
+          <button type="button" className="button button-secondary" onClick={() => setPendingScan(null)}>Quét lại / Hủy</button>
+          <button type="button" className="button button-primary" onClick={confirmScannedCode}>Xác nhận và điền</button>
+        </div>
+      </section>
+    </div>}
     {needsLocationWorkflow && <div className="mb-5 flex flex-wrap gap-2 text-sm" aria-label="Các bước lập phiếu nhập">
       {(["details", "locations", "review"] as const).map((current, index) => (
         <span key={current} className={`rounded-full px-3 py-1 ${step === current ? "bg-indigo-100 font-semibold text-indigo-800" : "bg-slate-100 text-slate-600"}`}>

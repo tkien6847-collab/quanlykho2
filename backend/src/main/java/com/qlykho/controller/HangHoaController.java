@@ -1,5 +1,6 @@
 package com.qlykho.controller;
 
+import com.qlykho.dto.CapNhatTrangThaiRequest;
 import com.qlykho.entity.HangHoa;
 import com.qlykho.service.HangHoaService;
 import org.springframework.http.HttpStatus;
@@ -8,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -68,6 +70,11 @@ public class HangHoaController {
             @RequestPart(required = false) MultipartFile anh, @RequestParam(defaultValue = "false") boolean xoaAnh) {
         hangHoa.setHinhAnh(null);
         return hangHoaService.capNhatHangHoa(maHH, hangHoa, anh, !xoaAnh);
+    }
+
+    @PatchMapping("/{maHH}/trang-thai")
+    public HangHoa capNhatTrangThai(@PathVariable String maHH, @RequestBody CapNhatTrangThaiRequest request) {
+        return hangHoaService.capNhatTrangThai(maHH, request.trangThai());
     }
 
     @DeleteMapping("/{maHH}")

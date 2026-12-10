@@ -13,8 +13,8 @@ const idOf = (d: InventoryDocument) => (d.maPN ?? d.maPX)!;
 const money = (n: number) => n.toLocaleString("vi-VN");
 const message = (e: unknown) => e instanceof Error ? e.message : "Không thể xử lý chứng từ kho.";
 
-export default function DocumentPage({kind, approval = false, showHeading = true, employeeId}: {
-  kind: "inbound" | "outbound"; approval?: boolean; showHeading?: boolean; employeeId?: number;
+export default function DocumentPage({kind, approval = false, employeeId}: {
+  kind: "inbound" | "outbound"; approval?: boolean; employeeId?: number;
 }) {
   const inbound = kind === "inbound";
   const suffix = inbound ? "nhap" : "xuat";
@@ -30,8 +30,9 @@ export default function DocumentPage({kind, approval = false, showHeading = true
   const [counts,setCounts] = useState<Record<number,string>>({});
   const [reason,setReason] = useState("");
   const [reviewFilter,setReviewFilter] = useState<"pending" | "approved" | "cancelled">("pending");
-  const [employeeFilter,setEmployeeFilter] = useState<"all" | "approved" | "cancelled">("all");
+  const [employeeFilter,setEmployeeFilter] = useState<"all" | "pending" | "approved" | "cancelled">("all");
   const [stockProducts,setStockProducts] = useState<Product[] | null>(null);
+  const [stockLots,setStockLots] = useState<StockLot[]>([]);
   const [printMode,setPrintMode] = useState<"phiếu" | "tem" | null>(null);
   const doc = detail?.phieuNhap ?? detail?.phieuXuat;
   const owned = doc && employeeId === doc.maNV && !approval;
@@ -40,13 +41,15 @@ export default function DocumentPage({kind, approval = false, showHeading = true
   const actionable = approval && doc?.trangThai === "Chờ duyệt";
 
   const reload = useCallback(async () => {
-    const [list,products,suppliers,customers,categories] = await Promise.all([
+    const [list,products,suppliers,customers,categories,lots] = await Promise.all([
       apiRequest<InventoryDocument[]>(endpoint), apiRequest<Catalog["products"]>("/api/hang-hoa"),
       apiRequest<Catalog["suppliers"]>("/api/nha-cung-cap"), apiRequest<Catalog["customers"]>("/api/khach-hang/lua-chon"),
       inbound && !approval ? apiRequest<CategoryOption[]>("/api/danh-muc/lua-chon") : Promise.resolve([]),
+      !inbound && !approval ? apiRequest<StockLot[]>("/api/vi-tri-kho/ton-lo") : Promise.resolve([]),
     ]);
     setDocs(list.sort((a,b) => idOf(b)-idOf(a)));
     setCatalog({products,suppliers,customers,categories});
+    setStockLots(lots);
   },[endpoint,inbound,approval]);
   const addCustomerToCatalog = (customer: Catalog["customers"][number]) => {
     setCatalog(current => ({
@@ -83,6 +86,7 @@ export default function DocumentPage({kind, approval = false, showHeading = true
     await run(async () => {
       const saved = await apiRequest<InventoryDocument>(url, {method, body: body ? JSON.stringify(body) : undefined});
       if (approval) setReviewFilter(saved.trangThai === "Đã duyệt" ? "approved" : "cancelled");
+      else if (employeeId !== undefined && saved.trangThai === "Chờ duyệt") setEmployeeFilter("pending");
       setEditing(false); setDetail(null); setNotice(success);
       await Promise.all([reload(),display(idOf(saved))]);
     });
@@ -102,46 +106,64 @@ export default function DocumentPage({kind, approval = false, showHeading = true
     ? reviewFilter === "pending" ? item.trangThai === "Chờ duyệt"
       : reviewFilter === "approved" ? item.trangThai === "Đã duyệt"
         : item.trangThai === "Đã hủy" || item.trangThai === "Trả lại"
-    : item.maNV === employeeId && (employeeFilter === "all" || item.trangThai === (employeeFilter === "approved" ? "Đã duyệt" : "Đã hủy")));
+    : item.maNV === employeeId && (employeeFilter === "all" || item.trangThai === (
+        employeeFilter === "pending" ? "Chờ duyệt" : employeeFilter === "approved" ? "Đã duyệt" : "Đã hủy"
+    )));
+  const today = new Date().toLocaleDateString("sv-SE");
+  const priorityLots = stockLots
+    .filter(lot => lot.conLai > 0 && lot.tinhTrang === "Đạt" && (!lot.hanSuDung || lot.hanSuDung >= today))
+    .sort((first, second) =>
+      (first.hanSuDung ?? "9999-12-31").localeCompare(second.hanSuDung ?? "9999-12-31")
+      || (first.ngayNhap ?? "").localeCompare(second.ngayNhap ?? "")
+      || first.id - second.id);
   const requested = new Map<string, number>();
   detail?.chiTiet.forEach((line) => {
     const id = line.id.maHH;
     requested.set(id, (requested.get(id) ?? 0) + (line.soLuongNhap ?? line.soLuongXuat ?? 0));
   });
   return <section className="workspace-page">
-    {showHeading && <div className="page-heading"><h1>{title}</h1></div>}
     {(error || notice) && <div className={`alert ${error ? "alert-error" : "alert-success"}`} role={error ? "alert" : "status"}>{error || notice}</div>}
     <section className="panel data-panel"><div className="panel-heading"><h2>Danh sách phiếu {inbound ? "nhập" : "xuất"}</h2>
       {!approval && <div className="wms-actions"><button className="button button-secondary" disabled={busy} onClick={() => void run(async () => { await reload(); if (doc) await display(idOf(doc)); })}>Làm mới</button>
         <button className="button button-primary" disabled={busy} onClick={() => {setDetail(null);setEditing(true);setError("");setNotice("");}}>+ Lập phiếu</button></div>}</div>
+      {!inbound && !approval && <section className="outbound-priority-panel" aria-labelledby="outbound-priority-title">
+        <div className="outbound-priority-heading">
+          <div><h3 id="outbound-priority-title">Hàng ưu tiên xử lý</h3>
+            <p>Ưu tiên hạn sử dụng gần nhất; nếu cùng hạn, ưu tiên lô nhập trước (FEFO → FIFO).</p></div>
+          <strong>{priorityLots.length} lô khả dụng</strong>
+        </div>
+        {priorityLots.length ? <div className="table-wrap"><table>
+          <thead><tr><th>Ưu tiên</th><th>Mã hàng</th><th>Tên hàng</th><th>Mã lô</th><th>Hạn sử dụng</th><th>Ngày nhập</th><th>Vị trí</th><th>Còn lại</th></tr></thead>
+          <tbody>{priorityLots.map((lot, index) => <tr key={lot.id}>
+            <td>{index + 1}</td><td>{lot.maHH}</td><td>{catalog.products.find(item => item.maHH === lot.maHH)?.tenHH ?? "Hàng không xác định"}</td>
+            <td>{lot.maLo || "—"}</td><td>{lot.hanSuDung || "Không hạn dùng"}</td><td>{lot.ngayNhap || "—"}</td>
+            <td>{lot.viTri || "—"}</td><td>{lot.conLai}</td>
+          </tr>)}</tbody>
+        </table></div> : <p className="outbound-priority-empty">Hiện không có lô hàng đạt điều kiện xuất kho.</p>}
+      </section>}
       {approval && <div className="wms-review-filters" role="group" aria-label={`Lọc phiếu ${inbound ? "nhập" : "xuất"} theo trạng thái`}>
         {([ ["pending", "Chờ duyệt"], ["approved", "Đã duyệt"], ["cancelled", "Đã hủy"] ] as const).map(([value, label]) =>
           <button key={value} type="button" className={`button ${reviewFilter === value ? "button-primary" : "button-secondary"}`}
             aria-pressed={reviewFilter === value} onClick={() => { setReviewFilter(value); setDetail(null); }}>{label}</button>)}
       </div>}
       {!approval && employeeId !== undefined && <div className="wms-review-filters" role="group" aria-label={`Lọc phiếu ${inbound ? "nhập" : "xuất"} của nhân viên theo trạng thái`}>
-        {([ ["approved", "Đã duyệt"], ["cancelled", "Đã hủy"] ] as const).map(([value, label]) =>
+        {([ ["pending", "Chờ duyệt"], ["approved", "Đã duyệt"], ["cancelled", "Đã hủy"] ] as const).map(([value, label]) =>
           <button key={value} type="button" className={`button ${employeeFilter === value ? "button-primary" : "button-secondary"}`}
             aria-pressed={employeeFilter === value} onClick={() => { setEmployeeFilter(employeeFilter === value ? "all" : value); setDetail(null); }}>{label}</button>)}
       </div>}
       <div className="table-wrap"><table><thead><tr><th>Mã phiếu</th><th>Ngày</th><th>Nghiệp vụ</th><th>Đối tác / kho</th><th>Tổng tiền (đ)</th><th>Trạng thái</th><th></th></tr></thead>
         <tbody>{visibleDocs.map(d => <tr key={idOf(d)}><td>#{idOf(d)}</td><td>{d.ngayNhap || d.ngayXuat}</td><td>{d.loai || (inbound ? "Nhà cung cấp" : "Xuất bán")}</td>
           <td>{partner(d)}</td><td>{money(d.tongTien)}</td><td>{d.trangThai}</td><td><button className="text-button" disabled={busy} onClick={() => void run(() => display(idOf(d)))}>Xem phiếu</button></td></tr>)}
-          {!visibleDocs.length && <tr><td colSpan={7}>{approval ? "Không có phiếu ở trạng thái này." : employeeFilter === "all" ? "Không có phiếu nào." : `Không có phiếu ở trạng thái ${employeeFilter === "approved" ? "Đã duyệt" : "Đã hủy"}.`}</td></tr>}</tbody></table></div></section>
-    {editing && (inbound
-      ? <div className="fixed inset-0 z-[1000] grid place-items-center overflow-y-auto bg-slate-950/60 p-4"
-          onMouseDown={event => { if (event.target === event.currentTarget && !busy) setEditing(false); }}>
-          <div className="w-full max-w-5xl" role="dialog" aria-modal="true" aria-labelledby="document-form-title">
-            <DocumentForm inbound={inbound} catalog={catalog} doc={doc} lines={detail?.chiTiet} busy={busy}
-              onCustomerCreated={addCustomerToCatalog}
-              close={() => setEditing(false)} save={body => void mutate(doc ? endpoint+"/"+idOf(doc) : endpoint, doc ? "PUT" : "POST", body,
-                "Đã lập phiếu nhập.")}/>
-          </div>
-        </div>
-      : <DocumentForm inbound={inbound} catalog={catalog} doc={doc} lines={detail?.chiTiet} busy={busy}
+          {!visibleDocs.length && <tr><td colSpan={7}>{approval ? "Không có phiếu ở trạng thái này." : employeeFilter === "all" ? "Không có phiếu nào." : `Không có phiếu ${employeeFilter === "pending" ? "Chờ duyệt" : employeeFilter === "approved" ? "Đã duyệt" : "Đã hủy"}.`}</td></tr>}</tbody></table></div></section>
+    {editing && <div className="document-modal-backdrop"
+        onMouseDown={event => { if (event.target === event.currentTarget && !busy) setEditing(false); }}>
+        <div className="document-modal-content" role="dialog" aria-modal="true" aria-labelledby="document-form-title">
+          <DocumentForm inbound={inbound} catalog={catalog} doc={doc} lines={detail?.chiTiet} busy={busy}
           onCustomerCreated={addCustomerToCatalog}
           close={() => setEditing(false)} save={body => void mutate(doc ? endpoint+"/"+idOf(doc) : endpoint, doc ? "PUT" : "POST", body,
-            "Đã lập phiếu xuất.")}/>)}
+            inbound ? "Đã lập phiếu nhập." : "Đã lập phiếu xuất.")}/>
+        </div>
+      </div>}
     {!editing && doc && detail && <section className="panel data-panel">
       <div className="panel-heading"><div><h2>{title} #{idOf(doc)}</h2><p>{doc.trangThai} · Nhân viên #{doc.maNV} · {doc.ngayNhap || doc.ngayXuat}</p></div>
         <button className="text-button" disabled={busy} onClick={() => setDetail(null)}>Đóng</button></div>

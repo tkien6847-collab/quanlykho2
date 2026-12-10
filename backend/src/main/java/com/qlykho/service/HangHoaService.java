@@ -96,6 +96,7 @@ public class HangHoaService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public HangHoa themHangHoa(HangHoa hangHoa, MultipartFile anh) {
         resolveCategory(hangHoa, null);
+        if (isBlank(hangHoa.getMaQR())) hangHoa.setMaQR(null);
         hangHoa.setSoLuongTon(0);
         hangHoa.setTrangThai("Hoạt động");
         validate(hangHoa, null);
@@ -123,6 +124,11 @@ public class HangHoaService {
             resolveCategory(thongTinMoi, hangHoa.getMaDM());
             thongTinMoi.setMaHH(maHH);
             thongTinMoi.setSoLuongTon(hangHoa.getSoLuongTon());
+            if (thongTinMoi.getMaQR() == null) {
+                thongTinMoi.setMaQR(hangHoa.getMaQR());
+            } else if (isBlank(thongTinMoi.getMaQR())) {
+                thongTinMoi.setMaQR(null);
+            }
         }
         validate(thongTinMoi, hangHoa.getViTriKe());
         if (anh != null) {
@@ -142,6 +148,28 @@ public class HangHoaService {
                 snapshot(saved)
         );
         return saved;
+    }
+
+    @Transactional
+    public HangHoa capNhatTrangThai(String maHH, String trangThai) {
+        if (!"Hoạt động".equals(trangThai) && !"Ngừng hoạt động".equals(trangThai)) {
+            throw new IllegalArgumentException("Trạng thái hàng hóa không hợp lệ.");
+        }
+        HangHoa product = hangHoaRepository.lockById(maHH)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy hàng hóa."));
+        if (Objects.equals(product.getTrangThai(), trangThai)) {
+            return includeCategoryName(product);
+        }
+        Map<String, Object> oldData = snapshot(product);
+        product.setTrangThai(trangThai);
+        HangHoa saved = hangHoaRepository.save(product);
+        auditLogs.ghiLog(
+                "HANG_HOA", "CAP_NHAT_TRANG_THAI", saved.getTenHH() + " (#" + saved.getMaHH() + ")",
+                "Chuyển trạng thái hàng hóa sang " + trangThai + ".",
+                oldData,
+                snapshot(saved)
+        );
+        return includeCategoryName(saved);
     }
 
     @Transactional
@@ -171,6 +199,7 @@ public class HangHoaService {
         data.put("donGia", product.getDonGia());
         data.put("soLuongTon", product.getSoLuongTon());
         data.put("viTriKe", product.getViTriKe());
+        data.put("maQR", product.getMaQR());
         data.put("trangThai", product.getTrangThai());
         return data;
     }
@@ -204,6 +233,9 @@ public class HangHoaService {
     }
 
     private void validate(HangHoa hangHoa, String currentLocation) {
+        if (hangHoa != null && hangHoa.getMaQR() != null && hangHoa.getMaQR().length() > 700) {
+            throw new IllegalArgumentException("Nội dung QR không được vượt quá 700 ký tự.");
+        }
         if (hangHoa == null
                 || isBlank(hangHoa.getTenHH())
                 || isBlank(hangHoa.getDonViTinh())
