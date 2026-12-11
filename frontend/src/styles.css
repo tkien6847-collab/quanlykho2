@@ -629,7 +629,7 @@ td { font-size: 11px; }
 .account-role-admin { background: #cf3e45; }
 .account-role-manager { background: #248653; }
 .account-role-employee { background: #747d8b; }
-.audit-toolbar { display: grid; grid-template-columns: minmax(220px,2fr) repeat(2,minmax(165px,1fr)); gap: 10px; margin-bottom: 16px; }
+.audit-toolbar { display: grid; grid-template-columns: minmax(170px,1.25fr) repeat(3,minmax(145px,1fr)); gap: 10px; margin-bottom: 16px; }
 .audit-toolbar > select { min-width: 0; height: 38px; padding: 0 10px; border: 1px solid #e2e7ef; border-radius: 7px; color: #45536a; background: #fff; font-size: 12px; }
 .audit-toolbar .account-search { width: 100%; }
 .audit-tags { display: flex; flex-wrap: wrap; gap: 5px; }

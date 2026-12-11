@@ -9,7 +9,6 @@ export interface AuthUser {
 }
 
 export interface LoginResponse extends AuthUser {
-  accessToken: string;
 }
 
 export type PageId =
@@ -43,6 +42,7 @@ export interface Account {
   maNV: number;
   hoTen: string;
   tenVaiTro: string;
+  superAdmin: boolean;
   email: string | null;
   soDienThoai: string | null;
 }

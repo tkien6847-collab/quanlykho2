@@ -303,6 +303,7 @@ public class TaiKhoanService {
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy tài khoản."));
         String oldRole = vaiTroRepository.findById(taiKhoan.getMaVaiTro()).map(VaiTro::getTenVaiTro).orElse("Không xác định");
         taiKhoan.setMaVaiTro(role.getMaVaiTro());
+        if (AccountRole.fromName(role.getTenVaiTro()) != AccountRole.ADMIN) taiKhoan.setSuperAdmin(false);
         TaiKhoan saved = taiKhoanRepository.save(taiKhoan);
         TaiKhoanResponse response = toResponse(saved);
         auditLogs.ghiLog(
@@ -369,6 +370,7 @@ public class TaiKhoanService {
                 taiKhoan.getMaNV(),
                 employee == null ? "" : ThongTinNhanVienText.hoTenHienThi(employee.getHoTen(), taiKhoan.getTenDangNhap()),
                 roleName,
+                taiKhoan.isSuperAdmin(),
                 employee == null ? null : employee.getEmail(),
                 employee == null ? null : employee.getSoDienThoai()
         );

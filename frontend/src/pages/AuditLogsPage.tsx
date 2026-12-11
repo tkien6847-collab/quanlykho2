@@ -92,6 +92,7 @@ export default function AuditLogsPage() {
   const [keyword, setKeyword] = useState("");
   const [moduleFilter, setModuleFilter] = useState("");
   const [actionFilter, setActionFilter] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
   const [period, setPeriod] = useState<PeriodFilter>("all");
   const [page, setPage] = useState(0);
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
@@ -105,6 +106,7 @@ export default function AuditLogsPage() {
       if (keyword.trim()) params.set("keyword", keyword.trim());
       if (moduleFilter) params.set("phanHe", moduleFilter);
       if (actionFilter) params.set("hanhDong", actionFilter);
+      if (roleFilter) params.set("vaiTro", roleFilter);
       Object.entries(periodDates(period)).forEach(([key, value]) => params.set(key, value));
 
       setLoading(true);
@@ -126,7 +128,7 @@ export default function AuditLogsPage() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [actionFilter, keyword, moduleFilter, page, period]);
+  }, [actionFilter, keyword, moduleFilter, page, period, roleFilter]);
 
   const changeFilter = (update: () => void) => {
     update();
@@ -145,12 +147,19 @@ export default function AuditLogsPage() {
             <span aria-hidden="true">⌕</span>
             <input
               type="search"
-              aria-label="Tìm trong nhật ký thao tác"
-              placeholder="Tìm người thực hiện, chi tiết"
+              aria-label="Tìm theo tên người thực hiện"
+              placeholder="Tìm người thực hiện"
               value={keyword}
               onChange={(event) => changeFilter(() => setKeyword(event.target.value))}
             />
           </label>
+          <select aria-label="Lọc theo vai trò người thực hiện" value={roleFilter}
+            onChange={(event) => changeFilter(() => setRoleFilter(event.target.value))}>
+            <option value="">Tất cả vai trò</option>
+            <option value="EMPLOYEE">Nhân viên</option>
+            <option value="ADMIN">Admin</option>
+            <option value="MANAGER">Quản lý</option>
+          </select>
           <select
             aria-label="Lọc theo phân hệ và thao tác"
             value={moduleFilter ? (actionFilter ? `action:${moduleFilter}:${actionFilter}` : `module:${moduleFilter}`) : ""}

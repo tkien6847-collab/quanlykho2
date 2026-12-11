@@ -9,6 +9,10 @@ import com.qlykho.dto.ThongTinCaNhan;
 import com.qlykho.service.DangNhapService;
 import com.qlykho.service.NhanVienService;
 import com.qlykho.service.TaiKhoanService;
+import com.qlykho.security.AuthCookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,20 +29,31 @@ public class DangNhapController {
     private final DangNhapService dangNhapService;
     private final NhanVienService nhanVienService;
     private final TaiKhoanService taiKhoanService;
+    private final AuthCookie authCookie;
 
     public DangNhapController(
             DangNhapService dangNhapService,
             NhanVienService nhanVienService,
-            TaiKhoanService taiKhoanService
+            TaiKhoanService taiKhoanService,
+            AuthCookie authCookie
     ) {
         this.dangNhapService = dangNhapService;
         this.nhanVienService = nhanVienService;
         this.taiKhoanService = taiKhoanService;
+        this.authCookie = authCookie;
     }
 
     @PostMapping("/login")
-    public DangNhapResponse dangNhap(@RequestBody DangNhapRequest request) {
-        return dangNhapService.dangNhap(request);
+    public DangNhapResponse dangNhap(@RequestBody DangNhapRequest request, HttpServletRequest httpRequest,
+                                      HttpServletResponse httpResponse) {
+        DangNhapResponse login = dangNhapService.dangNhap(request);
+        httpResponse.addHeader(HttpHeaders.SET_COOKIE, authCookie.set(login.accessToken(), httpRequest));
+        return login;
+    }
+
+    @PostMapping("/logout")
+    public void dangXuat(HttpServletRequest request, HttpServletResponse response) {
+        response.addHeader(HttpHeaders.SET_COOKIE, authCookie.clear(request));
     }
 
     @PostMapping("/forgot-password")

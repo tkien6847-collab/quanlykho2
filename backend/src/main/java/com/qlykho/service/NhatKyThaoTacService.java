@@ -93,6 +93,7 @@ public class NhatKyThaoTacService {
             String keyword,
             String phanHe,
             String hanhDong,
+            String vaiTro,
             LocalDate tuNgay,
             LocalDate denNgay
     ) {
@@ -103,14 +104,22 @@ public class NhatKyThaoTacService {
             throw new IllegalArgumentException("Ngày bắt đầu không được sau ngày kết thúc.");
         }
         String normalizedKeyword = blankToNull(keyword);
+        if (normalizedKeyword != null) {
+            normalizedKeyword = normalizedKeyword.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        }
         String normalizedModule = blankToNull(phanHe);
         String normalizedAction = blankToNull(hanhDong);
+        String normalizedRole = blankToNull(vaiTro);
+        if (normalizedRole != null && !java.util.List.of("ADMIN", "MANAGER", "EMPLOYEE").contains(normalizedRole)) {
+            throw new IllegalArgumentException("Vai trò lọc không hợp lệ.");
+        }
         LocalDateTime start = tuNgay == null ? null : tuNgay.atStartOfDay();
         LocalDateTime endExclusive = denNgay == null ? null : denNgay.plusDays(1).atStartOfDay();
         Page<NhatKyThaoTac> result = logs.search(
                 normalizedKeyword,
                 normalizedModule,
                 normalizedAction,
+                normalizedRole,
                 start,
                 endExclusive,
                 PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "thoiGian", "id"))

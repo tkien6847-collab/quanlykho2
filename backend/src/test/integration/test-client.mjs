@@ -21,8 +21,13 @@ export async function testClient() {
     assert.equal(res.status, status, method + " " + path + " returned " + res.status + (res.ok ? "" : " " + text));
     return text ? JSON.parse(text) : null;
   }
-  const login = async (name, secret = password) =>
-    (await api("POST", "auth/login", null, { tenDangNhap: name, matKhau: secret })).accessToken;
+  const login = async (name, secret = password) => {
+    const res = await request("POST", "auth/login", null, { tenDangNhap: name, matKhau: secret });
+    assert.equal(res.status, 200, "Login failed for " + name);
+    const token = res.headers.get("set-cookie")?.match(/accessToken=([^;]+)/)?.[1];
+    assert.ok(token, "Login must set an accessToken cookie");
+    return token;
+  };
   const admin = await login(adminName);
   const credentials = (role) => ({
     tenDangNhap: role + tag,

@@ -1,7 +1,9 @@
 package com.qlykho.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 public record DangNhapResponse(
-        String accessToken,
+        @JsonIgnore String accessToken,
         String tenDangNhap,
         Integer maVaiTro,
         String tenVaiTro,

@@ -6,6 +6,7 @@ import com.qlykho.entity.VaiTro;
 import com.qlykho.repository.NhanVienRepository;
 import com.qlykho.repository.TaiKhoanRepository;
 import com.qlykho.repository.VaiTroRepository;
+import com.qlykho.security.AccountRole;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -72,7 +73,17 @@ public class AdminBootstrapRunner implements ApplicationRunner {
         if (password.length() < 8) {
             throw new IllegalStateException("APP_BOOTSTRAP_ADMIN_PASSWORD phải có ít nhất 8 ký tự.");
         }
-        if (taiKhoanRepository.existsByTenDangNhap(username)) return;
+        TaiKhoan existing = taiKhoanRepository.findByTenDangNhap(username).orElse(null);
+        if (existing != null) {
+            boolean isAdmin = vaiTroRepository.findById(existing.getMaVaiTro())
+                    .map(role -> AccountRole.fromName(role.getTenVaiTro()) == AccountRole.ADMIN)
+                    .orElse(false);
+            if (isAdmin && !existing.isSuperAdmin()) {
+                existing.setSuperAdmin(true);
+                taiKhoanRepository.save(existing);
+            }
+            return;
+        }
 
         VaiTro role = vaiTroRepository.findOrCreate("Quản trị viên", "Quản trị hệ thống");
 
@@ -91,6 +102,7 @@ public class AdminBootstrapRunner implements ApplicationRunner {
         account.setMatKhau(passwordEncoder.encode(password));
         account.setTrangThai("Hoạt động");
         account.setMaVaiTro(role.getMaVaiTro());
+        account.setSuperAdmin(true);
         account.setMaNV(employee.getMaNV());
         taiKhoanRepository.save(account);
     }

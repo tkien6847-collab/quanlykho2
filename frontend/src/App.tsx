@@ -25,11 +25,6 @@ export default function App() {
   const role = user ? roleFromName(user.tenVaiTro) : null;
 
   useEffect(() => {
-    const token = sessionStorage.getItem("accessToken");
-    if (!token) {
-      setAuthReady(true);
-      return;
-    }
     void apiRequest<AuthUser>("/api/auth/me")
       .then((identity) => {
         if (!roleFromName(identity.tenVaiTro)) {
@@ -38,8 +33,9 @@ export default function App() {
         setUser(identity);
       })
       .catch((cause: unknown) => {
-        sessionStorage.removeItem("accessToken");
-        setAuthError(cause instanceof Error ? cause.message : "Phiên đăng nhập không còn hợp lệ.");
+        if (!(cause instanceof Error && "status" in cause && cause.status === 401)) {
+          setAuthError(cause instanceof Error ? cause.message : "Phiên đăng nhập không còn hợp lệ.");
+        }
       })
       .finally(() => setAuthReady(true));
   }, []);
@@ -49,7 +45,6 @@ export default function App() {
       setAuthError(`Vai trò "${session.tenVaiTro}" chưa được cấu hình cho giao diện.`);
       return;
     }
-    sessionStorage.setItem("accessToken", session.accessToken);
     setAuthError("");
     setPage("dashboard");
     setUser({
@@ -61,8 +56,13 @@ export default function App() {
     });
   }, []);
 
-  const logout = () => {
-    sessionStorage.removeItem("accessToken");
+  const logout = async () => {
+    try {
+      await apiRequest<void>("/api/auth/logout", { method: "POST" });
+    } catch {
+      setAuthError("Không thể đăng xuất. Vui lòng thử lại.");
+      return;
+    }
     setUser(null);
     setPage("dashboard");
     setSidebarOpen(false);

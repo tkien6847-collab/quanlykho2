@@ -68,7 +68,7 @@ WHERE NOT EXISTS (SELECT 1 FROM TAIKHOAN WHERE TenDangNhap = 'adminso2')
 
 -- Tao tai khoan admin. MaNV duoc chon la ho so quan tri chua gan tai khoan.
 -- ON DUPLICATE KEY UPDATE la no-op de chay lai script khong doi mat khau hien co.
-INSERT INTO TAIKHOAN (TenDangNhap, MatKhau, TrangThai, MaVaiTro, MaNV)
+INSERT INTO TAIKHOAN (TenDangNhap, MatKhau, TrangThai, MaVaiTro, MaNV, SuperAdmin)
 SELECT 'adminso2',
        '$2a$10$tDZGsMblgdF3oKFs6yrGfuo08wE.1B23A5kq9Bq.CzPWxCquRSp3.',
        _utf8mb4 0x486FE1BAA17420C491E1BB996E67,
@@ -78,6 +78,13 @@ SELECT 'adminso2',
         WHERE nv.ChucVu = 'Quản trị viên'
           AND NOT EXISTS (SELECT 1 FROM TAIKHOAN tk WHERE tk.MaNV = nv.MaNV)
         ORDER BY nv.MaNV
-        LIMIT 1)
+        LIMIT 1),
+       TRUE
 WHERE NOT EXISTS (SELECT 1 FROM TAIKHOAN WHERE TenDangNhap = 'adminso2')
 ON DUPLICATE KEY UPDATE TenDangNhap = VALUES(TenDangNhap);
+
+-- Nâng cấp tài khoản admin khởi tạo đã tồn tại trước khi có cột SuperAdmin.
+UPDATE TAIKHOAN
+SET SuperAdmin = TRUE
+WHERE TenDangNhap = 'adminso2'
+  AND MaVaiTro = (SELECT MaVaiTro FROM VAITRO WHERE TenVaiTro = 'Quản trị viên' LIMIT 1);

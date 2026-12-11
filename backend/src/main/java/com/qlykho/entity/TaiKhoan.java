@@ -29,6 +29,9 @@ public class TaiKhoan {
     @Column(name = "CanDoiMatKhau")
     private Boolean canDoiMatKhau = false;
 
+    @Column(name = "SuperAdmin", nullable = false, columnDefinition = "boolean default false")
+    private boolean superAdmin = false;
+
     @Column(name = "TrangThai", nullable = false, length = 20)
     private String trangThai;
 
@@ -49,6 +52,8 @@ public class TaiKhoan {
     public void setMatKhau(String matKhau) { this.matKhau = matKhau; }
     public boolean isCanDoiMatKhau() { return Boolean.TRUE.equals(canDoiMatKhau); }
     public void setCanDoiMatKhau(boolean canDoiMatKhau) { this.canDoiMatKhau = canDoiMatKhau; }
+    public boolean isSuperAdmin() { return superAdmin; }
+    public void setSuperAdmin(boolean superAdmin) { this.superAdmin = superAdmin; }
     public String getTrangThai() { return trangThai; }
     public void setTrangThai(String trangThai) { this.trangThai = trangThai; }
     public Integer getMaVaiTro() { return maVaiTro; }

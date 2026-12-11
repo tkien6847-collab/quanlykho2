@@ -46,7 +46,7 @@
         ├── pages/                 # Các màn hình/điều hướng cấp trang
         ├── components/            # Biểu mẫu và thành phần dùng lại
         ├── layout/                # Khung giao diện chung
-        ├── services/api.ts        # fetch, JWT Bearer và xử lý lỗi API
+        ├── services/api.ts        # fetch kèm cookie và xử lý lỗi API
         └── utils/search.ts        # Chuẩn hóa chuỗi tìm kiếm tiếng Việt
 ```
 
@@ -130,7 +130,7 @@ mvn -DskipTests package
 - **Quản lý:** quản lý nhân viên, đối tác, hàng hóa, vị trí kho, duyệt phiếu và xem báo cáo.
 - **Admin:** quản lý tài khoản, xem báo cáo và nhật ký thao tác. Tài khoản đang mang vai trò admin phải đổi vai trò trước khi ngừng hoạt động; tài khoản đang đăng nhập không thể tự ngừng hoạt động.
 
-Frontend giữ JWT trong `sessionStorage`; `services/api.ts` gửi token trong header Bearer. Backend kiểm tra quyền thật ở `security/SecurityConfig.java`, nên menu ẩn theo vai trò chỉ là phần giao diện.
+Backend đặt JWT vào cookie `HttpOnly`, `SameSite=Lax` khi đăng nhập và xóa cookie khi đăng xuất. Frontend gửi cookie cùng các yêu cầu API; các yêu cầu thay đổi dữ liệu dùng header `X-Requested-With` để chống CSRF. Nếu frontend và backend nằm ở hai site khác nhau, đặt `JWT_COOKIE_SAME_SITE=None` và phục vụ API qua HTTPS để cookie có thuộc tính `Secure`. Backend kiểm tra quyền ở `security/SecurityConfig.java`; menu ẩn theo vai trò chỉ là phần giao diện.
 
 ## Kiểm thử tích hợp
 

@@ -21,7 +21,14 @@ test("GRN, correction, putaway, pick list, concurrent posting and NXT", async ()
     return value;
   }
   async function login(name, secret = password) {
-    return (await api("POST","auth/login",{tenDangNhap:name,matKhau:secret})).accessToken;
+    const response = await fetch(base + "/api/auth/login", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({tenDangNhap:name,matKhau:secret}),
+    });
+    assert.equal(response.status, 200, "Login failed for " + name);
+    const token = response.headers.get("set-cookie")?.match(/accessToken=([^;]+)/)?.[1];
+    assert.ok(token, "Login must set an accessToken cookie");
+    return token;
   }
   const admin = await login(process.env.WMS_TEST_ADMIN,process.env.WMS_TEST_PASSWORD);
   const account = (role) => ({tenDangNhap:role+tag,hoTen:role,matKhau:password});

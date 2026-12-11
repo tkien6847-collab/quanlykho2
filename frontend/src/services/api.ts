@@ -11,14 +11,14 @@ export class ApiError extends Error {
 
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
-  const isPublicAuthRequest = path === "/api/auth/login" || path === "/api/auth/forgot-password";
-  const token = isPublicAuthRequest ? null : sessionStorage.getItem("accessToken");
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
+      credentials: "include",
       headers: {
         ...(init?.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(init?.method && !["GET", "HEAD", "OPTIONS"].includes(init.method.toUpperCase())
+          ? { "X-Requested-With": "XMLHttpRequest" } : {}),
         ...init?.headers,
       },
     });

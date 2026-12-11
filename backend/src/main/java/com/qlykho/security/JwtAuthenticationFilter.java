@@ -9,7 +9,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -24,17 +23,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final TaiKhoanRepository taiKhoanRepository;
     private final VaiTroRepository vaiTroRepository;
-    @Value("${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}")
-private String secretKey;
+    private final AuthCookie authCookie;
 
     public JwtAuthenticationFilter(
             JwtService jwtService,
             TaiKhoanRepository taiKhoanRepository,
-            VaiTroRepository vaiTroRepository
+            VaiTroRepository vaiTroRepository,
+            AuthCookie authCookie
     ) {
         this.jwtService = jwtService;
         this.taiKhoanRepository = taiKhoanRepository;
         this.vaiTroRepository = vaiTroRepository;
+        this.authCookie = authCookie;
     }
 
     @Override
@@ -51,8 +51,15 @@ private String secretKey;
             FilterChain filterChain
     ) throws ServletException, IOException {
         String authorization = request.getHeader("Authorization");
-        if (authorization != null && authorization.startsWith("Bearer ")) {
-            String token = authorization.substring(7);
+        boolean bearer = authorization != null && authorization.startsWith("Bearer ");
+        String token = bearer ? authorization.substring(7) : authCookie.read(request);
+        if (token != null) {
+            if (!bearer && !HttpMethod.GET.matches(request.getMethod()) && !HttpMethod.HEAD.matches(request.getMethod())
+                    && !HttpMethod.OPTIONS.matches(request.getMethod())
+                    && !"XMLHttpRequest".equals(request.getHeader("X-Requested-With"))) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                return;
+            }
             if (jwtService.isValid(token)) {
                 String username = jwtService.extractUsername(token);
                 taiKhoanRepository.findByTenDangNhap(username)
@@ -61,7 +68,8 @@ private String secretKey;
                             String path = request.getServletPath();
                             if (account.isCanDoiMatKhau()
                                     && !"/api/auth/me".equals(path)
-                                    && !"/api/auth/me/password".equals(path)) {
+                                    && !"/api/auth/me/password".equals(path)
+                                    && !"/api/auth/logout".equals(path)) {
                                 response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                                 response.setCharacterEncoding("UTF-8");
                                 response.setContentType("application/json");

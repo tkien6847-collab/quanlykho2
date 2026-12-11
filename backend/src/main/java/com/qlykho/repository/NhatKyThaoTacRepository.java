@@ -13,11 +13,15 @@ public interface NhatKyThaoTacRepository extends JpaRepository<NhatKyThaoTac, Lo
     @Query("""
             select log from NhatKyThaoTac log
             where (:keyword is null
-                or lower(log.nguoiThucHien) like lower(concat('%', :keyword, '%'))
-                or lower(log.banGhiTacDong) like lower(concat('%', :keyword, '%'))
-                or lower(log.chiTiet) like lower(concat('%', :keyword, '%')))
+                or lower(case when locate(' (', log.nguoiThucHien) > 0
+                    then substring(log.nguoiThucHien, 1, locate(' (', log.nguoiThucHien) - 1)
+                    else log.nguoiThucHien end) like lower(concat('%', :keyword, '%')) escape '!')
               and (:phanHe is null or log.phanHe = :phanHe)
               and (:hanhDong is null or log.hanhDong = :hanhDong)
+              and (:vaiTro is null
+                or (:vaiTro = 'ADMIN' and (lower(log.nguoiThucHien) like '% (admin)' or lower(log.nguoiThucHien) like '% (quản trị%'))
+                or (:vaiTro = 'MANAGER' and (lower(log.nguoiThucHien) like '% (quản lý)' or lower(log.nguoiThucHien) like '% (manager)'))
+                or (:vaiTro = 'EMPLOYEE' and (lower(log.nguoiThucHien) like '% (nhân viên)' or lower(log.nguoiThucHien) like '% (employee)')))
               and (:tuNgay is null or log.thoiGian >= :tuNgay)
               and (:denNgay is null or log.thoiGian < :denNgay)
             """)
@@ -25,6 +29,7 @@ public interface NhatKyThaoTacRepository extends JpaRepository<NhatKyThaoTac, Lo
             @Param("keyword") String keyword,
             @Param("phanHe") String phanHe,
             @Param("hanhDong") String hanhDong,
+            @Param("vaiTro") String vaiTro,
             @Param("tuNgay") LocalDateTime tuNgay,
             @Param("denNgay") LocalDateTime denNgay,
             Pageable pageable

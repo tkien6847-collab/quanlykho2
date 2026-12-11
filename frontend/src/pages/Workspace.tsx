@@ -73,7 +73,6 @@ function AccountsPage() {
   const [newAccount, setNewAccount] = useState(emptyNewAccount);
   const [accountError, setAccountError] = useState("");
   const [saving, setSaving] = useState(false);
-
   const openAccountForm = () => {
     setNewAccount(emptyNewAccount);
     setAccountError("");
@@ -158,7 +157,7 @@ function AccountsPage() {
     {loading ? <div className="loading-state">Đang tải...</div> : (
       <div className="table-wrap">
         <table>
-          <thead><tr><th scope="col">STT</th><th>Họ tên</th><th>Vai trò</th><th>Thông tin liên lạc</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+          <thead><tr><th scope="col">STT</th><th>Họ tên</th><th>Vai trò</th><th>Super Admin</th><th>Thông tin liên lạc</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>
             {rows.map((account, index) => (
               <tr key={account.maTK}>
@@ -180,6 +179,7 @@ function AccountsPage() {
                     <button className="button button-secondary account-action-button" disabled={!roleValues[account.maTK]} onClick={() => void saveRole(account)}>Lưu</button>
                   </div>
                 </td>
+                <td>{account.superAdmin ? "Có" : "Không"}</td>
                 <td><div>SĐT: {account.soDienThoai || "—"}</div><div>Email: {account.email || "—"}</div></td>
                 <td><span className={account.trangThai === "Hoạt động" ? "status-active" : "status-inactive"}>{account.trangThai}</span></td>
                 <td>
