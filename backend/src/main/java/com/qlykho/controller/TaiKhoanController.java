@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -51,6 +53,11 @@ public class TaiKhoanController {
     @PostMapping
     public ResponseEntity<TaiKhoanResponse> taoTaiKhoan(@RequestBody TaoTaiKhoanTheoVaiTroRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(taiKhoanService.taoTaiKhoanTheoVaiTro(request));
+    }
+
+    @PostMapping("/import-excel")
+    public java.util.Map<String, Integer> nhapExcel(@RequestParam("file") MultipartFile file) {
+        return java.util.Map.of("created", taiKhoanService.nhapTuExcel(file));
     }
 
     @PostMapping("/quan-ly")

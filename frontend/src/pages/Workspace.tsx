@@ -73,6 +73,34 @@ function AccountsPage() {
   const [newAccount, setNewAccount] = useState(emptyNewAccount);
   const [accountError, setAccountError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [excelOpen, setExcelOpen] = useState(false);
+  const [excelFile, setExcelFile] = useState<File | null>(null);
+  const [excelError, setExcelError] = useState("");
+  const [uploadingExcel, setUploadingExcel] = useState(false);
+
+  const importExcel = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!excelFile) return;
+    if (excelFile.size > 50 * 1024 * 1024) {
+      setExcelError("File Excel không được vượt quá 50 MB.");
+      return;
+    }
+    setUploadingExcel(true);
+    setExcelError("");
+    try {
+      const form = new FormData();
+      form.append("file", excelFile);
+      const result = await apiRequest<{ created: number }>("/api/tai-khoan/import-excel", { method: "POST", body: form });
+      setExcelOpen(false);
+      setExcelFile(null);
+      setNotice(`Đã tạo ${result.created} tài khoản và gửi mật khẩu qua email.`);
+      await load();
+    } catch (cause) {
+      setExcelError(cause instanceof Error ? cause.message : "Không nhập được tài khoản từ Excel.");
+    } finally {
+      setUploadingExcel(false);
+    }
+  };
   const openAccountForm = () => {
     setNewAccount(emptyNewAccount);
     setAccountError("");
@@ -135,7 +163,7 @@ function AccountsPage() {
     }
   };
   return <section className="workspace-page">{(error||notice)&&<div className={`alert ${error?'alert-error':'alert-success'}`}>{error||notice}</div>}
-    <section className="panel data-panel account-list-panel"><div className="account-toolbar"><h2>Danh sách tài khoản</h2><div className="account-tools"><label className="account-search"><span>⌕</span><input value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}} placeholder="Tìm theo tên" /></label><select className="account-filter-select" aria-label="Lọc tài khoản theo trạng thái" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}><option value="">Tất cả trạng thái</option><option value="Hoạt động">Hoạt động</option><option value="Ngừng hoạt động">Ngừng hoạt động</option></select><button type="button" className="button button-primary" onClick={openAccountForm}>+ Tạo tài khoản</button></div></div>
+    <section className="panel data-panel account-list-panel"><div className="account-toolbar"><h2>Danh sách tài khoản</h2><div className="account-tools"><label className="account-search"><span>⌕</span><input value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}} placeholder="Tìm theo tên" /></label><select className="account-filter-select" aria-label="Lọc tài khoản theo trạng thái" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}><option value="">Tất cả trạng thái</option><option value="Hoạt động">Hoạt động</option><option value="Ngừng hoạt động">Ngừng hoạt động</option></select><button type="button" className="button button-primary" onClick={() => { setExcelError(""); setExcelOpen(true); }}>Upload file Excel</button><button type="button" className="button button-primary" onClick={openAccountForm}>+ Tạo tài khoản</button></div></div>
     <div className="account-role-filters" role="group" aria-label="Lọc tài khoản theo vai trò">
       {([
         ["all", "Tất cả"],
@@ -206,6 +234,28 @@ function AccountsPage() {
       <button className="button button-secondary" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Trước</button>
       <button className="button button-secondary" disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)}>Sau</button>
     </div></section>
+    {excelOpen && (
+      <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+        if (!uploadingExcel && event.target === event.currentTarget) setExcelOpen(false);
+      }}>
+        <section className="details-modal" role="dialog" aria-modal="true" aria-labelledby="account-excel-title">
+          <div className="panel-heading"><h2 id="account-excel-title">Tạo tài khoản từ Excel</h2>
+            <button type="button" className="text-button" disabled={uploadingExcel} onClick={() => setExcelOpen(false)}>Đóng</button></div>
+          <p>Mẫu file Excel: một sheet, dòng đầu gồm đúng 5 cột theo thứ tự:</p>
+          <div className="table-wrap"><table><thead><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Email</th><th>Số điện thoại</th><th>Vai trò</th></tr></thead>
+            <tbody><tr><td>Nguyễn Văn A</td><td>nguyenvana</td><td>a@example.com</td><td>0912345678</td><td>Nhân viên</td></tr></tbody></table></div>
+          <p>Vai trò: Nhân viên hoặc Quản lý. Định dạng cột Số điện thoại là Text để giữ số 0 đầu. Chỉ nhận .xlsx, tối đa 50 MB.</p>
+          {excelError && <div className="alert alert-error" role="alert">{excelError}</div>}
+          <form className="form-stack" onSubmit={(event) => void importExcel(event)}>
+            <label className="field"><span>Chọn file Excel *</span><input type="file" accept=".xlsx" required
+              onChange={(event) => setExcelFile(event.target.files?.[0] ?? null)} /></label>
+            <button type="submit" className="button button-primary" disabled={!excelFile || uploadingExcel}>
+              {uploadingExcel ? "Đang nhập..." : "Tạo tài khoản từ file"}
+            </button>
+          </form>
+        </section>
+      </div>
+    )}
     {accountOpen && (
       <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
         if (!saving && event.target === event.currentTarget) closeAccountForm();
@@ -936,10 +986,10 @@ export default function Workspace({ page, role, employeeId, onNavigate }: Worksp
   if (page === "approve-inbound") return <DocumentPage key={page} kind="inbound" approval />;
   if (page === "approve-outbound") return <DocumentPage key={page} kind="outbound" approval />;
   if (page === "partners") return <PartnersPage />;
-  return <InventoryPage />;
+  return <InventoryPage role={role} />;
 }
 
-function InventoryPage() {
+function InventoryPage({ role }: { role: Role }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [locations, setLocations] = useState<StorageSlot[]>([]);
@@ -1009,6 +1059,7 @@ function InventoryPage() {
   };
 
   const startAdd = () => {
+    if (role === "employee") return;
     setValues({ maHH: "", tenHH: "", donViTinh: "", donGia: "", viTriKe: "", tenDM: "" });
     setImageFile(null);
     setRemoveImage(false);
@@ -1152,7 +1203,7 @@ function InventoryPage() {
         <div className="panel-heading">
           <div><h2>Danh sách hàng hóa</h2><p>{loading ? "Đang tải..." : `${products.length} sản phẩm`}</p></div>
           <div className="row-actions">
-            <button type="button" className="button button-secondary" onClick={startAdd} disabled={saving}>+ Thêm sản phẩm</button>
+            {role !== "employee" && <button type="button" className="button button-secondary" onClick={startAdd} disabled={saving}>+ Thêm sản phẩm</button>}
           </div>
         </div>
         <form className="inventory-search-toolbar" onSubmit={event => {
@@ -1241,7 +1292,7 @@ function InventoryPage() {
           </div>
           {selectedProduct.maQR && <section className="inventory-detail-qr">
             <h3>QR đã lưu</h3>
-            <QRCodeSVG value={selectedProduct.maQR} size={180} level="M" includeMargin />
+            <QRCodeSVG value={selectedProduct.maQR} size={256} level="M" includeMargin />
             <details>
               <summary>Xem nội dung QR</summary>
               <code>{selectedProduct.maQR}</code>

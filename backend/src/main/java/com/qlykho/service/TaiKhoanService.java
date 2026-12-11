@@ -27,6 +27,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+import org.springframework.web.multipart.MultipartFile;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.regex.Pattern;
@@ -45,6 +49,7 @@ public class TaiKhoanService {
     private final JavaMailSender mailSender;
     private final String mailFrom;
     private final NhatKyThaoTacService auditLogs;
+    private final ExcelTaiKhoan excelTaiKhoan;
 
     public TaiKhoanService(
             TaiKhoanRepository taiKhoanRepository,
@@ -53,6 +58,7 @@ public class TaiKhoanService {
             BCryptPasswordEncoder passwordEncoder,
             JavaMailSender mailSender,
             NhatKyThaoTacService auditLogs,
+            ExcelTaiKhoan excelTaiKhoan,
             @Value("${spring.mail.username}") String mailFrom
     ) {
         this.taiKhoanRepository = taiKhoanRepository;
@@ -61,11 +67,45 @@ public class TaiKhoanService {
         this.passwordEncoder = passwordEncoder;
         this.mailSender = mailSender;
         this.auditLogs = auditLogs;
+        this.excelTaiKhoan = excelTaiKhoan;
         this.mailFrom = mailFrom;
     }
 
     public List<TaiKhoanResponse> layDanhSachTaiKhoan() {
         return taiKhoanRepository.findAll().stream().map(this::toResponse).toList();
+    }
+
+    @Transactional
+    public int nhapTuExcel(MultipartFile file) {
+        List<TaoTaiKhoanTheoVaiTroRequest> rows = excelTaiKhoan.read(file);
+        Set<String> usernames = new HashSet<>();
+        Set<String> emails = new HashSet<>();
+        Set<String> phones = new HashSet<>();
+        for (int index = 0; index < rows.size(); index++) {
+            TaoTaiKhoanTheoVaiTroRequest row = rows.get(index);
+            try {
+                validateNewAccount(row.hoTen(), row.tenDangNhap(), row.email(), row.soDienThoai());
+                if (!List.of("Nhân viên", "Quản lý").contains(row.vaiTro())) {
+                    throw new IllegalArgumentException("Vai trò phải là Nhân viên hoặc Quản lý.");
+                }
+                String username = row.tenDangNhap().strip().toLowerCase(Locale.ROOT);
+                String email = row.email().strip().toLowerCase(Locale.ROOT);
+                String phone = normalizePhone(row.soDienThoai());
+                if (!usernames.add(username) || taiKhoanRepository.existsByTenDangNhap(row.tenDangNhap().strip())) {
+                    throw new IllegalArgumentException("Tên đăng nhập bị trùng.");
+                }
+                if (!emails.add(email) || nhanVienRepository.existsByEmail(row.email().strip())) {
+                    throw new IllegalArgumentException("Email bị trùng.");
+                }
+                if (!phones.add(phone) || nhanVienRepository.existsBySoDienThoai(phone)) {
+                    throw new IllegalArgumentException("Số điện thoại bị trùng.");
+                }
+            } catch (IllegalArgumentException exception) {
+                throw new IllegalArgumentException("Dòng " + (index + 2) + ": " + exception.getMessage(), exception);
+            }
+        }
+        for (TaoTaiKhoanTheoVaiTroRequest row : rows) taoTaiKhoanTheoVaiTro(row);
+        return rows.size();
     }
 
     @Transactional

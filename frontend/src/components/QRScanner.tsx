@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Html5Qrcode as Html5QrcodeInstance } from "html5-qrcode";
 
 export default function QRScanner({ onDetected, onClose }: {
@@ -8,13 +9,15 @@ export default function QRScanner({ onDetected, onClose }: {
   const elementId = `qr-reader-${useId().replace(/:/g, "")}`;
   const callbacks = useRef({onDetected, onClose});
   const [error, setError] = useState("");
+  const [status, setStatus] = useState("Đang mở camera...");
+  const scannerRef = useRef<Html5QrcodeInstance | null>(null);
   callbacks.current = {onDetected, onClose};
 
   useEffect(() => {
     let disposed = false;
     let completed = false;
     let scanner: Html5QrcodeInstance | undefined;
-    void import("html5-qrcode").then(({Html5Qrcode, Html5QrcodeSupportedFormats}) => {
+    void import("html5-qrcode").then(async ({Html5Qrcode, Html5QrcodeSupportedFormats}) => {
       if (disposed) return;
       const instance = new Html5Qrcode(elementId, {
         verbose: false,
@@ -23,40 +26,76 @@ export default function QRScanner({ onDetected, onClose }: {
         ],
       });
       scanner = instance;
-      return instance.start(
-        {facingMode: "environment"},
-        {fps: 10, qrbox: (width, height) => ({width: Math.min(width, 360), height: Math.min(height, 220)})},
-        value => {
-          if (disposed || completed) return;
-          completed = true;
-          callbacks.current.onDetected(value);
-          callbacks.current.onClose();
-        },
-        () => undefined,
-      ).then(() => {
-        if (disposed && instance.isScanning) return instance.stop();
-      });
+      scannerRef.current = instance;
+      const config = {fps: 10, qrbox: (width: number, height: number) => {
+        const side = Math.min(Math.floor(Math.min(width, height) * 0.8), 320);
+        return {width: side, height: side};
+      }};
+      const detected = (value: string) => {
+        if (disposed || completed) return;
+        completed = true;
+        callbacks.current.onDetected(value);
+        callbacks.current.onClose();
+      };
+      try {
+        await instance.start(
+          {facingMode: "environment"}, config, detected, () => undefined,
+        );
+      } catch {
+        if (disposed) return;
+        await instance.start(
+          {facingMode: "user"}, config, detected, () => undefined,
+        );
+      }
+      if (disposed && instance.isScanning) await instance.stop();
+      else if (!disposed) setStatus("Camera đã sẵn sàng. Đưa toàn bộ mã QR vào khung vuông và giữ yên.");
     }).catch(cause => {
-      if (!disposed) setError(cause instanceof Error ? cause.message : "Không thể mở camera để quét mã.");
+      if (!disposed) {
+        setStatus("");
+        setError(cause instanceof Error ? `Không mở được camera: ${cause.message}` : "Không thể mở camera để quét mã.");
+      }
     });
 
     return () => {
       disposed = true;
+      scannerRef.current = null;
       if (scanner?.isScanning) {
         void scanner.stop().catch(cause => console.error("Không thể dừng camera quét QR.", cause));
       }
     };
   }, [elementId]);
 
-  return <div className="fixed inset-0 z-[2000] grid place-items-center overflow-y-auto bg-slate-950/60 p-4">
+  const scanImage = async (file: File) => {
+    const scanner = scannerRef.current;
+    if (!scanner) return;
+    setError("");
+    setStatus("Đang đọc mã QR từ ảnh...");
+    try {
+      if (scanner.isScanning) await scanner.stop();
+      const value = await scanner.scanFile(file, true);
+      callbacks.current.onDetected(value);
+      callbacks.current.onClose();
+    } catch {
+      setStatus("");
+      setError("Không tìm thấy mã QR trong ảnh. Hãy chụp rõ toàn bộ mã rồi thử lại.");
+    }
+  };
+
+  return createPortal(<div className="fixed inset-0 z-[2000] grid place-items-center overflow-y-auto bg-slate-950/60 p-4">
     <section className="panel w-full max-w-xl" role="dialog" aria-modal="true" aria-labelledby="qr-scanner-title">
       <div className="panel-heading">
         <h2 id="qr-scanner-title">Quét QR</h2>
         <button type="button" className="text-button" onClick={onClose}>Đóng</button>
       </div>
       <div id={elementId} className="min-h-[18rem] overflow-hidden rounded-lg bg-slate-950" />
+      {status && <p className="mb-0 mt-3 text-sm text-slate-600" role="status">{status}</p>}
       {error && <p className="alert alert-error mt-3" role="alert">{error}</p>}
-      <p className="mb-0 mt-3 text-sm text-slate-600">Cho phép trình duyệt truy cập camera và hướng mã vào khung quét.</p>
+      <label className="button button-secondary mt-3 inline-flex cursor-pointer">
+        Quét từ ảnh chụp
+        <input type="file" accept="image/*" capture="environment" className="sr-only"
+          onChange={(event) => { const file = event.target.files?.[0]; if (file) void scanImage(file); event.target.value = ""; }} />
+      </label>
+      <p className="mb-0 mt-3 text-sm text-slate-600">Camera cần quyền truy cập và trang HTTPS hoặc localhost.</p>
     </section>
-  </div>;
+  </div>, document.body);
 }

@@ -614,7 +614,8 @@ td { font-size: 11px; }
 .daily-summary-note { margin: 12px 0 0; color: #758196; font-size: 12px; }
 .account-list-panel { width: 100%; }
 .account-toolbar, .account-tools, .account-role-control { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.account-toolbar { margin-bottom: 16px; }
+.account-toolbar { flex-wrap: wrap; margin-bottom: 16px; }
+.account-tools { flex-wrap: wrap; justify-content: flex-end; }
 .account-toolbar h2 { margin: 0; color: #17263b; font-size: 17px; }
 .account-search { display: flex; width: min(280px,35vw); height: 38px; align-items: center; gap: 8px; padding: 0 11px; border: 1px solid #e2e7ef; border-radius: 7px; color: #768398; }
 .account-search input { width: 100%; border: 0; outline: 0; font-size: 12px; }

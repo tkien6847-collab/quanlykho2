@@ -16,7 +16,7 @@ import java.util.NoSuchElementException;
 public class ApiExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, String>> handleFileSize() {
-        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(Map.of("message", "Ảnh không được vượt quá 5 MB."));
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(Map.of("message", "File tải lên vượt quá giới hạn 50 MB."));
     }
 
     @ExceptionHandler(ResponseStatusException.class)
