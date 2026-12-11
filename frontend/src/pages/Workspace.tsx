@@ -425,8 +425,10 @@ function Dashboard({ role, onNavigate }: { role: Role; onNavigate: (page: PageId
       { label: "Phiếu chờ duyệt", value: dailySummary.pending, unit: "phiếu", tone: "violet", icon: "◷" },
       { label: "Cảnh báo tồn kho", value: dailySummary.lowStock, unit: "sản phẩm", tone: "amber", icon: "!" },
     ].map(item => <article className="daily-summary-card" key={item.label}><span className={`daily-summary-icon ${item.tone}`}>{item.icon}</span><span className="daily-summary-label">{item.label}</span><strong>{summaryReady ? item.value : "…"}</strong><small>{item.value !== "—" ? item.unit : ""}</small></article>)}</div><p className="daily-summary-note">Cảnh báo tồn kho: mặt hàng còn tối đa 5 sản phẩm hoặc có lô còn hàng hết hạn trong {EXPIRY_WARNING_DAYS} ngày tới, bao gồm lô đã hết hạn.</p></section>}
-    <div className="section-title"><div><h2>Chức năng</h2></div><span className="role-pill">{roleName}</span></div>
-    <div className="feature-grid">{cards[role].map((card,index)=><button className="feature-card" key={card.page} onClick={()=>onNavigate(card.page)}><span className={`feature-icon feature-icon-${index%4}`}>{card.icon}</span><span className="feature-arrow">↗</span><strong>{card.title}</strong><span>{card.description}</span></button>)}</div>
+    <section className="feature-section">
+      <div className="section-title"><div><h2>Chức năng</h2></div><span className="role-pill">{roleName}</span></div>
+      <div className="feature-grid">{cards[role].map((card,index)=><button className="feature-card" key={card.page} onClick={()=>onNavigate(card.page)}><span className={`feature-icon feature-icon-${index%4}`}>{card.icon}</span><strong>{card.title}</strong><span>{card.description}</span></button>)}</div>
+    </section>
   </section>;
 }
 
