@@ -28,8 +28,8 @@ const navigationByRole: Record<Role, NavigationItem[]> = {
     { id: "dashboard", label: "Tổng quan", icon: "▦", group: "TỔNG QUAN" },
     { id: "outbound", label: "Lập phiếu xuất kho", icon: "↑", group: "NGHIỆP VỤ" },
     { id: "inbound", label: "Lập phiếu nhập kho", icon: "↓", group: "NGHIỆP VỤ" },
-    { id: "inventory", label: "Quản lý hàng hóa", icon: "▣", group: "NGHIỆP VỤ" },
-    { id: "storage", label: "Vị trí lưu trữ", icon: "▤", group: "NGHIỆP VỤ" },
+    { id: "inventory", label: "Danh sách hàng hóa", icon: "▣", group: "NGHIỆP VỤ" },
+    { id: "storage", label: "Vị trí kho", icon: "▤", group: "NGHIỆP VỤ" },
   ],
 };
 

@@ -1000,6 +1000,8 @@ function InventoryPage({ role }: { role: Role }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [productQuery, setProductQuery] = useState("");
   const [productSearch, setProductSearch] = useState("");
+  const [skuQuery, setSkuQuery] = useState("");
+  const [skuSearch, setSkuSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [values, setValues] = useState({ maHH: "", tenHH: "", donViTinh: "", donGia: "", viTriKe: "", tenDM: "" });
@@ -1182,8 +1184,10 @@ function InventoryPage({ role }: { role: Role }) {
     return product.soLuongTon === 0;
   };
   const searchTerm = normalizeSearch(productSearch);
+  const skuTerm = normalizeSearch(skuSearch);
   const searchedProducts = products.filter(product =>
     normalizeSearch(product.tenHH).includes(searchTerm)
+      && normalizeSearch(product.maHH ?? "").includes(skuTerm)
       && (!categoryFilter || String(product.maDM ?? "") === categoryFilter));
   const filters: { id: InventoryFilter; label: string; icon: string; count: number }[] = [
     { id: "all", label: "Tất cả", icon: "", count: searchedProducts.length },
@@ -1211,10 +1215,13 @@ function InventoryPage({ role }: { role: Role }) {
         <form className="inventory-search-toolbar" onSubmit={event => {
           event.preventDefault();
           setProductSearch(productQuery.trim());
+          setSkuSearch(skuQuery.trim());
           setCurrentPage(1);
         }}>
           <label className="field"><span>Tìm theo tên hàng hóa</span><input type="search" value={productQuery}
             placeholder="Nhập tên hàng hóa" onChange={event => setProductQuery(event.target.value)} /></label>
+          <label className="field"><span>Tìm theo mã SKU</span><input type="search" value={skuQuery}
+            placeholder="Nhập mã SKU" onChange={event => setSkuQuery(event.target.value)} /></label>
           <label className="field"><span>Lọc theo danh mục</span><select value={categoryFilter}
             onChange={event => { setCategoryFilter(event.target.value); setCurrentPage(1); }}>
             <option value="">Tất cả danh mục</option>
@@ -1235,18 +1242,21 @@ function InventoryPage({ role }: { role: Role }) {
         {loading ? <div className="loading-state">Đang tải...</div> : products.length === 0 ? (
           <EmptyState message="Chưa có hàng hóa." />
         ) : filteredProducts.length === 0 ? (
-          <EmptyState message={searchedProducts.length === 0 ? "Không tìm thấy hàng hóa phù hợp với tên hoặc danh mục." : "Không có hàng hóa thuộc tình trạng đã chọn."} />
+          <EmptyState message={searchedProducts.length === 0 ? "Không tìm thấy hàng hóa phù hợp với tên, mã SKU hoặc danh mục." : "Không có hàng hóa thuộc tình trạng đã chọn."} />
         ) : (
           <div className="table-wrap">
             <table>
               <thead><tr><th>Mã</th><th>Tên hàng hóa</th><th>Đơn giá</th><th>Tồn kho</th><th>Tình trạng tồn</th><th>Danh mục</th><th>Vị trí</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>{visibleProducts.map((product) => (
-                <tr key={product.maHH}>
-                  <td>#{product.maHH}</td><td className="inventory-product-cell">
-                    <button type="button" className="inventory-product-open" onClick={() => setSelectedProduct(product)}>
+                <tr key={product.maHH} className="inventory-product-row" tabIndex={0}
+                  aria-label={`Xem chi tiết hàng hóa ${product.tenHH}`}
+                  onClick={() => setSelectedProduct(product)}
+                  onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setSelectedProduct(product); } }}>
+                  <td>{product.maHH}</td><td className="inventory-product-cell">
+                    <span className="inventory-product-open">
                       {product.hinhAnh && <img className="product-thumbnail" src={product.hinhAnh} alt="" loading="lazy" />}
                       <span>{product.tenHH}</span>
-                    </button></td><td>{product.donGia}</td>
+                    </span></td><td>{product.donGia}</td>
                   <td>{product.soLuongTon}</td><td><div className="inventory-status-list">
                     {product.soLuongTon === 0 ? <span className="inventory-status out">Hết hàng</span> : product.soLuongTon <= 5 ? <span className="inventory-status low">Sắp hết hàng</span> : null}
                     {product.maHH && expiring.has(product.maHH) && <span className="inventory-status expiry">Sắp hết hạn</span>}
@@ -1254,9 +1264,9 @@ function InventoryPage({ role }: { role: Role }) {
                     {product.soLuongTon > 5 && !expiring.has(product.maHH ?? "") && !overCapacity.has(product.maHH ?? "") && <span className="inventory-status normal">Còn hàng</span>}
                   </div></td><td>{product.tenDM}</td><td>{productStorageRacks(product)}</td><td>{product.trangThai}</td>
                   <td><div className="row-actions">
-                    <button type="button" className="text-button" disabled={saving} onClick={() => startEdit(product)}>Sửa</button>
+                    <button type="button" className="text-button" disabled={saving} onClick={(event) => { event.stopPropagation(); startEdit(product); }}>Sửa</button>
                     <button type="button" className={`text-button${product.trangThai === "Hoạt động" ? " text-danger" : ""}`} disabled={saving}
-                      onClick={() => void toggleProductStatus(product)}>{product.trangThai === "Hoạt động" ? "Ngừng hoạt động" : "Kích hoạt"}</button>
+                      onClick={(event) => { event.stopPropagation(); void toggleProductStatus(product); }}>{product.trangThai === "Hoạt động" ? "Ngừng hoạt động" : "Kích hoạt"}</button>
                   </div></td>
                 </tr>
               ))}</tbody>
