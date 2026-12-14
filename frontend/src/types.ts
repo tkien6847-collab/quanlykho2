@@ -1,3 +1,4 @@
+// Các kiểu dữ liệu dùng chung giữa các màn hình; tên trường phản ánh JSON từ API.
 export type Role = "admin" | "manager" | "employee";
 
 export interface AuthUser {
@@ -8,8 +9,7 @@ export interface AuthUser {
   canDoiMatKhau: boolean;
 }
 
-export interface LoginResponse extends AuthUser {
-}
+export interface LoginResponse extends AuthUser {}
 
 export type PageId =
   | "dashboard"
@@ -34,6 +34,7 @@ export interface NavigationItem {
   group: string;
 }
 
+// Dữ liệu danh sách tài khoản đã ghép họ tên, liên lạc và vai trò; không chứa mật khẩu.
 export interface Account {
   maTK: number;
   tenDangNhap: string;
@@ -135,6 +136,7 @@ export interface Employee {
   trangThai: ActivityStatus | null;
 }
 
+// Kiểu chung cho phiếu nhập/xuất; maPN hoặc maPX được dùng tùy loại phiếu.
 export interface InventoryDocument {
   loai?: string;
   lyDoTra?: string;
@@ -155,6 +157,7 @@ export interface InventoryDocument {
   trangThai: string;
 }
 
+// Tồn theo lô: NSX/HSD nằm ở lô; một mã hàng có thể có nhiều lô và vị trí cất.
 export interface StockLot {
   id: number;
   maHH: string;
@@ -164,6 +167,7 @@ export interface StockLot {
   soLuongNhap: number;
   conLai: number;
   tinhTrang: string;
+  ngaySanXuat?: string | null;
   hanSuDung: string | null;
   ngayNhap?: string | null;
 }
@@ -188,7 +192,13 @@ export interface ReportFilterResult {
 
 export interface ReportChart {
   cheDo: string;
-  moc: { ngay: string; nhan: string; soLuongNhap: number; soLuongXuat: number; tonKhoLuyKe: number | null }[];
+  moc: {
+    ngay: string;
+    nhan: string;
+    soLuongNhap: number;
+    soLuongXuat: number;
+    tonKhoLuyKe: number | null;
+  }[];
 }
 
 export interface TopOutboundReport {
@@ -221,4 +231,3 @@ export interface StorageRack {
   sucChuaMoiO: number;
   danhMucChoPhep: number[];
 }
-

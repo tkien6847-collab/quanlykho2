@@ -1,3 +1,7 @@
+/**
+ * Menu bên trái theo vai trò admin/quản lý/nhân viên và trạng thái trang đang chọn.
+ * getNavigation() cung cấp danh sách trang cho App.tsx kiểm tra điều hướng.
+ */
 import type { NavigationItem, PageId, Role } from "../types";
 
 interface SidebarProps {
@@ -8,6 +12,7 @@ interface SidebarProps {
   onClose: () => void;
 }
 
+// Nguồn menu theo vai trò, cũng được App dùng để kiểm tra trang được phép điều hướng.
 const navigationByRole: Record<Role, NavigationItem[]> = {
   admin: [
     { id: "dashboard", label: "Tổng quan", icon: "▦", group: "TỔNG QUAN" },
@@ -45,7 +50,14 @@ export default function Sidebar({ role, activePage, isOpen, onNavigate, onClose 
     <>
       {isOpen && <button className="sidebar-backdrop" aria-label="Đóng menu" onClick={onClose} />}
       <aside className={`sidebar ${isOpen ? "sidebar-open" : ""}`}>
-        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); onNavigate("dashboard"); }}>
+        <a
+          className="brand"
+          href="#"
+          onClick={(event) => {
+            event.preventDefault();
+            onNavigate("dashboard");
+          }}
+        >
           <span className="brand-mark">K</span>
           <span className="brand-copy">
             <strong>KhoFlow</strong>
@@ -61,24 +73,35 @@ export default function Sidebar({ role, activePage, isOpen, onNavigate, onClose 
           {groups.map((group) => (
             <div className="nav-group" key={group}>
               <p className="nav-heading">{group}</p>
-              {items.filter((item) => item.group === group).map((item) => (
-                <button
-                  className={`nav-item ${activePage === item.id ? "nav-item-active" : ""}`}
-                  key={item.id}
-                  onClick={() => { onNavigate(item.id); onClose(); }}
-                >
-                  <span className="nav-icon">{item.icon}</span>
-                  <span>{item.label}</span>
-                  {activePage === item.id && <span className="nav-active-mark" />}
-                </button>
-              ))}
+              {items
+                .filter((item) => item.group === group)
+                .map((item) => (
+                  <button
+                    className={`nav-item ${activePage === item.id ? "nav-item-active" : ""}`}
+                    key={item.id}
+                    onClick={() => {
+                      onNavigate(item.id);
+                      onClose();
+                    }}//nhận cú bấm để điều hướng trang quản lý tài khoản 
+                  >
+                    <span className="nav-icon">{item.icon}</span>
+                    <span>{item.label}</span>
+                    {activePage === item.id && <span className="nav-active-mark" />}
+                  </button>
+                ))}
             </div>
           ))}
         </nav>
         <div className="sidebar-bottom">
           <div className="support-card">
             <span className="support-title">Hỗ trợ kỹ thuật</span>
-            <a className="support-link" href="https://zalo.me/0974757490" target="_blank" rel="noopener noreferrer" aria-label="Liên hệ hỗ trợ kỹ thuật qua Zalo">
+            <a
+              className="support-link"
+              href="https://zalo.me/0974757490"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Liên hệ hỗ trợ kỹ thuật qua Zalo"
+            >
               <span className="support-link-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" focusable="false">
                   <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z" />

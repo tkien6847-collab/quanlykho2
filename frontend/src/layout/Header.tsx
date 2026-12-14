@@ -1,3 +1,7 @@
+/**
+ * Thanh trên của ứng dụng: tên trang, menu tài khoản, mở hồ sơ, đăng xuất và nút menu trên mobile.
+ * Nhận callback từ App.tsx; xử lý đóng menu khi nhấn ra ngoài hoặc phím Escape.
+ */
 import { useEffect, useId, useRef, useState } from "react";
 import type { PageId, Role } from "../types";
 
@@ -33,12 +37,20 @@ const pageTitles: Record<PageId, string> = {
   storage: "Vị trí lưu trữ",
 };
 
-export default function Header({ role, activePage, username, onProfileClick, onLogout, onMenuClick }: HeaderProps) {
+export default function Header({
+  role,
+  activePage,
+  username,
+  onProfileClick,
+  onLogout,
+  onMenuClick,
+}: HeaderProps) {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuId = useId();
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const accountButtonRef = useRef<HTMLButtonElement>(null);
 
+  // Chỉ lắng nghe khi menu mở; Escape trả focus về nút tài khoản, cleanup gỡ các listener.
   useEffect(() => {
     if (!accountMenuOpen) return;
 
@@ -88,7 +100,9 @@ export default function Header({ role, activePage, username, onProfileClick, onL
           aria-controls={accountMenuId}
           onClick={() => setAccountMenuOpen((open) => !open)}
         >
-          <span className="avatar" aria-hidden="true">{username.slice(0, 2).toLocaleUpperCase("vi")}</span>
+          <span className="avatar" aria-hidden="true">
+            {username.slice(0, 2).toLocaleUpperCase("vi")}
+          </span>
           <span className="account-menu-name">{username}</span>
           <span className="account-menu-caret" aria-hidden="true" />
         </button>
@@ -101,7 +115,11 @@ export default function Header({ role, activePage, username, onProfileClick, onL
             <span aria-hidden="true">♙</span>
             Thông tin cá nhân
           </button>
-          <button type="button" className="account-menu-item account-menu-logout" onClick={onLogout}>
+          <button
+            type="button"
+            className="account-menu-item account-menu-logout"
+            onClick={onLogout}
+          >
             <span aria-hidden="true">↪</span>
             Đăng xuất
           </button>

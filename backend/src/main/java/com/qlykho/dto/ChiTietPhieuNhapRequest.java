@@ -10,6 +10,7 @@ public record ChiTietPhieuNhapRequest(
         BigDecimal donGiaNhap,
         String maLo,
         String tinhTrang,
+        LocalDate ngaySanXuat,
         LocalDate hanSuDung,
         List<PhanBoViTriNhapRequest> phanBoViTri,
         String tenHH,

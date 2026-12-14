@@ -23,6 +23,9 @@ public class TonLo {
     private String maLo;
 
     @Column
+    private LocalDate ngaySanXuat;
+
+    @Column
     private LocalDate hanSuDung;
 
     @Column(length = 20)
@@ -53,6 +56,8 @@ public class TonLo {
     public void setMaHH(String maHH) { this.maHH = maHH; }
     public String getMaLo() { return maLo; }
     public void setMaLo(String maLo) { this.maLo = maLo; }
+    public LocalDate getNgaySanXuat() { return ngaySanXuat; }
+    public void setNgaySanXuat(LocalDate ngaySanXuat) { this.ngaySanXuat = ngaySanXuat; }
     public LocalDate getHanSuDung() { return hanSuDung; }
     public void setHanSuDung(LocalDate hanSuDung) { this.hanSuDung = hanSuDung; }
     public String getTinhTrang() { return tinhTrang; }

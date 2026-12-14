@@ -1,3 +1,6 @@
+/**
+ * Chân trang dùng chung: hiển thị tên hệ thống và thông tin về nguồn dữ liệu backend.
+ */
 export default function Footer() {
   return (
     <footer className="app-footer">

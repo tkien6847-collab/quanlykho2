@@ -1,3 +1,7 @@
+/**
+ * Điều phối ứng dụng: kiểm tra phiên đăng nhập, xác định vai trò, đăng xuất và đổi mật khẩu bắt buộc.
+ * Dựng Header/Sidebar/Footer và truyền trang được chọn sang pages/Workspace.tsx.
+ */
 import { useCallback, useEffect, useState } from "react";
 import Footer from "./layout/Footer";
 import Header from "./layout/Header";
@@ -8,8 +12,12 @@ import Workspace from "./pages/Workspace";
 import { apiRequest } from "./services/api";
 import type { AuthUser, LoginResponse, PageId, Role } from "./types";
 
+// Quy đổi tên vai trò từ backend về ba nhóm dùng để chọn menu và màn hình.
 function roleFromName(name: string): Role | null {
-  const normalized = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("vi");
+  const normalized = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("vi");
   if (normalized.includes("admin") || normalized.includes("quan tri")) return "admin";
   if (normalized.includes("manager") || normalized.includes("quan ly")) return "manager";
   if (normalized.includes("employee") || normalized.includes("nhan vien")) return "employee";
@@ -24,6 +32,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const role = user ? roleFromName(user.tenVaiTro) : null;
 
+  // Khôi phục danh tính từ cookie khi tải lại trang; chờ kiểm tra xong mới hiện giao diện.
   useEffect(() => {
     void apiRequest<AuthUser>("/api/auth/me")
       .then((identity) => {
@@ -34,7 +43,9 @@ export default function App() {
       })
       .catch((cause: unknown) => {
         if (!(cause instanceof Error && "status" in cause && cause.status === 401)) {
-          setAuthError(cause instanceof Error ? cause.message : "Phiên đăng nhập không còn hợp lệ.");
+          setAuthError(
+            cause instanceof Error ? cause.message : "Phiên đăng nhập không còn hợp lệ.",
+          );
         }
       })
       .finally(() => setAuthReady(true));
@@ -69,21 +80,32 @@ export default function App() {
   };
 
   if (!authReady) {
-    return <div className="auth-loading"><span className="loading-spinner" />Đang kiểm tra phiên đăng nhập...</div>;
+    return (
+      <div className="auth-loading">
+        <span className="loading-spinner" />
+        Đang kiểm tra phiên đăng nhập...
+      </div>
+    );
   }
 
   if (!user || !role) {
     return <LoginPage key={authError} initialMessage={authError} onLogin={login} />;
   }
 
+  // Tài khoản dùng mật khẩu tạm phải đổi mật khẩu trước khi vào các chức năng kho.
   if (user.canDoiMatKhau) {
     return <ChangePasswordDialog onChanged={(identity) => setUser(identity)} onLogout={logout} />;
   }
 
+  // Giới hạn điều hướng ở giao diện; quyền gọi từng API vẫn được backend kiểm tra.
   const allowedPages = getNavigation(role).map((item) => item.id);
   const navigate = (nextPage: PageId) => {
-    if (nextPage === "profile" || allowedPages.includes(nextPage)
-      || (nextPage === "storage" && allowedPages.includes("storage"))) setPage(nextPage);
+    if (
+      nextPage === "profile" ||
+      allowedPages.includes(nextPage) ||
+      (nextPage === "storage" && allowedPages.includes("storage"))
+    )
+      setPage(nextPage);
   };
 
   return (
@@ -105,7 +127,11 @@ export default function App() {
           onMenuClick={() => setSidebarOpen(true)}
         />
         <main className="main-content">
-          {authError && <div className="alert alert-error session-alert" role="alert">{authError}</div>}
+          {authError && (
+            <div className="alert alert-error session-alert" role="alert">
+              {authError}
+            </div>
+          )}
           <Workspace page={page} role={role} employeeId={user.maNV} onNavigate={navigate} />
           <Footer />
         </main>

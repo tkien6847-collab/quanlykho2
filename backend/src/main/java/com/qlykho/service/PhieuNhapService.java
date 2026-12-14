@@ -86,6 +86,10 @@ public class PhieuNhapService {
             HangHoa product = products.findById(productCode).orElseGet(() -> createProduct(line, productCode));
             requireText(line.maLo(), 60, "Cần nhập mã lô (tối đa 60 ký tự).");
             require(line.tinhTrang() != null && Set.of(DAT, LOI, HONG).contains(line.tinhTrang()), "Cần chọn tình trạng hàng.");
+            require(line.ngaySanXuat() == null || !line.ngaySanXuat().isAfter(receipt.getNgayNhap()),
+                    "Ngày sản xuất không được sau ngày nhập kho.");
+            require(line.ngaySanXuat() == null || line.hanSuDung() == null || !line.ngaySanXuat().isAfter(line.hanSuDung()),
+                    "Ngày sản xuất không được sau hạn sử dụng.");
             validateLocationAllocations(line, product);
             DongNhapKho row = new DongNhapKho();
             row.setMaPN(receipt.getMaPN());
@@ -94,6 +98,7 @@ public class PhieuNhapService {
             row.setSoLuongNhap(line.soLuongNhap());
             row.setDonGiaNhap(line.donGiaNhap());
             row.setTinhTrang(line.tinhTrang());
+            row.setNgaySanXuat(line.ngaySanXuat());
             row.setHanSuDung(line.hanSuDung());
             details.save(row);
             if (line.phanBoViTri() != null) {

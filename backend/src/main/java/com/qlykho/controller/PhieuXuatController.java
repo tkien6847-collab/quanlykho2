@@ -8,6 +8,7 @@ import com.qlykho.dto.CapNhatTrangThaiRequest;
 import com.qlykho.dto.TaoPhieuXuatRequest;
 import com.qlykho.entity.PhieuXuat;
 import com.qlykho.service.PhieuXuatService;
+import com.qlykho.service.NhanVienService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,10 +27,12 @@ public class PhieuXuatController {
     private final PhieuXuatService phieuXuatService;
 
     private final DangNhapService identity;
+    private final NhanVienService nhanVienService;
 
-    public PhieuXuatController(PhieuXuatService phieuXuatService, DangNhapService identity) {
+    public PhieuXuatController(PhieuXuatService phieuXuatService, DangNhapService identity, NhanVienService nhanVienService) {
         this.identity = identity;
         this.phieuXuatService = phieuXuatService;
+        this.nhanVienService = nhanVienService;
     }
 
     @GetMapping
@@ -57,6 +60,7 @@ public class PhieuXuatController {
             @PathVariable Integer maPX,
             @RequestBody CapNhatTrangThaiRequest request, Authentication auth
     ) {
-        return phieuXuatService.xetDuyet(maPX, request, auth.getName());
+        String hoTen = nhanVienService.layThongTinCaNhan(auth.getName()).hoTen();
+        return phieuXuatService.xetDuyet(maPX, request, hoTen.isBlank() ? "Chưa cập nhật họ tên" : hoTen);
     }
 }

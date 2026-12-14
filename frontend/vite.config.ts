@@ -7,9 +7,7 @@ export default defineConfig({
     host: "0.0.0.0",
     port: 5173,
     strictPort: true,
-    allowedHosts: [
-      "numeral-tricolor-batch.ngrok-free.dev",
-    ],
+    allowedHosts: ["numeral-tricolor-batch.ngrok-free.dev"],
     proxy: {
       "/api": {
         target: "http://127.0.0.1:8081",

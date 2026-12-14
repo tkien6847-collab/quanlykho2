@@ -1,3 +1,7 @@
+/**
+ * Màn hình nhật ký thao tác cho admin: tìm kiếm, lọc theo thời gian/phân hệ/hành động/vai trò.
+ * Gọi API /api/nhat-ky để phân trang và mở chi tiết dữ liệu trước/sau thay đổi.
+ */
 import { Fragment, useEffect, useState } from "react";
 import { apiRequest } from "../services/api";
 import type { AuditLog, AuditLogPage } from "../types";
@@ -99,6 +103,7 @@ export default function AuditLogsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Đợi 250 ms sau thay đổi bộ lọc; hủy yêu cầu cũ để kết quả đến muộn không ghi đè kết quả mới.
   useEffect(() => {
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
@@ -111,7 +116,9 @@ export default function AuditLogsPage() {
 
       setLoading(true);
       setError("");
-      void apiRequest<AuditLogPage>(`/api/nhat-ky?${params.toString()}`, { signal: controller.signal })
+      void apiRequest<AuditLogPage>(`/api/nhat-ky?${params.toString()}`, {
+        signal: controller.signal,
+      })
         .then((data) => {
           if (!controller.signal.aborted) setResult(data);
         })
@@ -130,6 +137,7 @@ export default function AuditLogsPage() {
     };
   }, [actionFilter, keyword, moduleFilter, page, period, roleFilter]);
 
+  // Phân trang nhật ký do backend xử lý và bắt đầu từ 0; đổi bộ lọc thì quay lại trang đầu.
   const changeFilter = (update: () => void) => {
     update();
     setPage(0);
@@ -137,7 +145,10 @@ export default function AuditLogsPage() {
   const totalPages = result?.totalPages ?? 0;
   const currentPage = result?.page ?? page;
   const firstVisiblePage = Math.max(0, Math.min(currentPage - 2, totalPages - 5));
-  const visiblePages = Array.from({ length: Math.min(totalPages, 5) }, (_, index) => firstVisiblePage + index);
+  const visiblePages = Array.from(
+    { length: Math.min(totalPages, 5) },
+    (_, index) => firstVisiblePage + index,
+  );
 
   return (
     <section className="workspace-page">
@@ -153,8 +164,11 @@ export default function AuditLogsPage() {
               onChange={(event) => changeFilter(() => setKeyword(event.target.value))}
             />
           </label>
-          <select aria-label="Lọc theo vai trò người thực hiện" value={roleFilter}
-            onChange={(event) => changeFilter(() => setRoleFilter(event.target.value))}>
+          <select
+            aria-label="Lọc theo vai trò người thực hiện"
+            value={roleFilter}
+            onChange={(event) => changeFilter(() => setRoleFilter(event.target.value))}
+          >
             <option value="">Tất cả vai trò</option>
             <option value="EMPLOYEE">Nhân viên</option>
             <option value="ADMIN">Admin</option>
@@ -162,24 +176,39 @@ export default function AuditLogsPage() {
           </select>
           <select
             aria-label="Lọc theo phân hệ và thao tác"
-            value={moduleFilter ? (actionFilter ? `action:${moduleFilter}:${actionFilter}` : `module:${moduleFilter}`) : ""}
-            onChange={(event) => changeFilter(() => {
-              const [, moduleCode = "", actionCode = ""] = event.target.value.split(":");
-              setModuleFilter(moduleCode);
-              setActionFilter(actionCode);
-            })}
+            value={
+              moduleFilter
+                ? actionFilter
+                  ? `action:${moduleFilter}:${actionFilter}`
+                  : `module:${moduleFilter}`
+                : ""
+            }
+            onChange={(event) =>
+              changeFilter(() => {
+                const [, moduleCode = "", actionCode = ""] = event.target.value.split(":");
+                setModuleFilter(moduleCode);
+                setActionFilter(actionCode);
+              })
+            }
           >
             <option value="">Tất cả hoạt động</option>
             {modules.map(([code, label]) => (
               <Fragment key={code}>
                 <option value={`module:${code}`}>{label}</option>
                 {moduleActions[code].map((action) => (
-                  <option key={action} value={`action:${code}:${action}`}>{`\u00a0\u00a0\u00a0${actionLabel(action)}`}</option>
+                  <option
+                    key={action}
+                    value={`action:${code}:${action}`}
+                  >{`\u00a0\u00a0\u00a0${actionLabel(action)}`}</option>
                 ))}
               </Fragment>
             ))}
           </select>
-          <select aria-label="Lọc theo khoảng thời gian" value={period} onChange={(event) => changeFilter(() => setPeriod(event.target.value as PeriodFilter))}>
+          <select
+            aria-label="Lọc theo khoảng thời gian"
+            value={period}
+            onChange={(event) => changeFilter(() => setPeriod(event.target.value as PeriodFilter))}
+          >
             <option value="all">Tất cả thời gian</option>
             <option value="today">Hôm nay</option>
             <option value="7-days">7 ngày qua</option>
@@ -187,8 +216,16 @@ export default function AuditLogsPage() {
           </select>
         </div>
 
-        {error && <div className="alert alert-error" role="alert">{error}</div>}
-        {loading ? <div className="loading-state" role="status">Đang tải nhật ký...</div> : (
+        {error && (
+          <div className="alert alert-error" role="alert">
+            {error}
+          </div>
+        )}
+        {loading ? (
+          <div className="loading-state" role="status">
+            Đang tải nhật ký...
+          </div>
+        ) : (
           <>
             <div className="table-wrap">
               <table>
@@ -217,13 +254,19 @@ export default function AuditLogsPage() {
                         <td>
                           <div className="audit-tags">
                             <span className="audit-module-badge">{moduleLabel(log.phanHe)}</span>
-                            <span className={`audit-action-badge ${actionTone(log.hanhDong)}`}>{actionLabel(log.hanhDong)}</span>
+                            <span className={`audit-action-badge ${actionTone(log.hanhDong)}`}>
+                              {actionLabel(log.hanhDong)}
+                            </span>
                           </div>
                         </td>
                         <td>{log.chiTiet}</td>
                         <td>
                           {hasDetails && (
-                            <button type="button" className="button button-secondary audit-detail-button" onClick={() => setSelectedLog(log)}>
+                            <button
+                              type="button"
+                              className="button button-secondary audit-detail-button"
+                              onClick={() => setSelectedLog(log)}
+                            >
                               Xem chi tiết
                             </button>
                           )}
@@ -233,13 +276,26 @@ export default function AuditLogsPage() {
                   })}
                 </tbody>
               </table>
-              {!result?.content.length && <div className="loading-state">Không tìm thấy nhật ký phù hợp.</div>}
+              {!result?.content.length && (
+                <div className="loading-state">Không tìm thấy nhật ký phù hợp.</div>
+              )}
             </div>
             {result && result.totalElements > 0 && (
               <div className="pagination audit-pagination">
-                <span>Hiển thị {currentPage * result.size + 1}–{Math.min((currentPage + 1) * result.size, result.totalElements)} / {result.totalElements} thao tác · 20/trang</span>
+                <span>
+                  Hiển thị {currentPage * result.size + 1}–
+                  {Math.min((currentPage + 1) * result.size, result.totalElements)} /{" "}
+                  {result.totalElements} thao tác · 20/trang
+                </span>
                 <nav aria-label="Phân trang nhật ký thao tác">
-                  <button type="button" className="button button-secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Trước</button>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={currentPage === 0}
+                    onClick={() => setPage(currentPage - 1)}
+                  >
+                    Trước
+                  </button>
                   {visiblePages.map((pageNumber) => (
                     <button
                       key={pageNumber}
@@ -248,9 +304,18 @@ export default function AuditLogsPage() {
                       aria-label={`Trang ${pageNumber + 1}`}
                       aria-current={pageNumber === currentPage ? "page" : undefined}
                       onClick={() => setPage(pageNumber)}
-                    >{pageNumber + 1}</button>
+                    >
+                      {pageNumber + 1}
+                    </button>
                   ))}
-                  <button type="button" className="button button-secondary" disabled={currentPage >= totalPages - 1} onClick={() => setPage(currentPage + 1)}>Sau</button>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={currentPage >= totalPages - 1}
+                    onClick={() => setPage(currentPage + 1)}
+                  >
+                    Sau
+                  </button>
                 </nav>
               </div>
             )}
@@ -259,29 +324,65 @@ export default function AuditLogsPage() {
       </section>
 
       {selectedLog && (
-        <div className="audit-modal-backdrop" role="presentation" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setSelectedLog(null);
-        }}>
-          <section className="panel audit-detail-modal" role="dialog" aria-modal="true" aria-labelledby="audit-detail-title">
+        <div
+          className="audit-modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedLog(null);
+          }}
+        >
+          <section
+            className="panel audit-detail-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="audit-detail-title"
+          >
             <div className="panel-heading">
-              <div><h2 id="audit-detail-title">Chi tiết thao tác</h2></div>
-              <button type="button" className="text-button" onClick={() => setSelectedLog(null)}>Đóng</button>
+              <div>
+                <h2 id="audit-detail-title">Chi tiết thao tác</h2>
+              </div>
+              <button type="button" className="text-button" onClick={() => setSelectedLog(null)}>
+                Đóng
+              </button>
             </div>
             <dl className="audit-detail-summary">
-              <div><dt>Thời gian</dt><dd>{formatTime(selectedLog.thoiGian)}</dd></div>
-              <div><dt>Người thực hiện</dt><dd>{selectedLog.nguoiThucHien}</dd></div>
-              <div><dt>Phân hệ</dt><dd>{moduleLabel(selectedLog.phanHe)}</dd></div>
-              <div><dt>Hành động</dt><dd>{actionLabel(selectedLog.hanhDong)}</dd></div>
-              <div><dt>Chi tiết</dt><dd>{selectedLog.chiTiet}</dd></div>
+              <div>
+                <dt>Thời gian</dt>
+                <dd>{formatTime(selectedLog.thoiGian)}</dd>
+              </div>
+              <div>
+                <dt>Người thực hiện</dt>
+                <dd>{selectedLog.nguoiThucHien}</dd>
+              </div>
+              <div>
+                <dt>Phân hệ</dt>
+                <dd>{moduleLabel(selectedLog.phanHe)}</dd>
+              </div>
+              <div>
+                <dt>Hành động</dt>
+                <dd>{actionLabel(selectedLog.hanhDong)}</dd>
+              </div>
+              <div>
+                <dt>Chi tiết</dt>
+                <dd>{selectedLog.chiTiet}</dd>
+              </div>
             </dl>
             <div className="table-wrap audit-changes-table">
               <table>
-                <thead><tr><th>Trường</th><th>Trước khi sửa</th><th>Sau khi sửa</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>Trường</th>
+                    <th>Trước khi sửa</th>
+                    <th>Sau khi sửa</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  {Array.from(new Set([
-                    ...Object.keys(snapshotFields(selectedLog.duLieuCu)),
-                    ...Object.keys(snapshotFields(selectedLog.duLieuMoi)),
-                  ])).map((field) => (
+                  {Array.from(
+                    new Set([
+                      ...Object.keys(snapshotFields(selectedLog.duLieuCu)),
+                      ...Object.keys(snapshotFields(selectedLog.duLieuMoi)),
+                    ]),
+                  ).map((field) => (
                     <tr key={field}>
                       <th scope="row">{field}</th>
                       <td>{displayValue(snapshotFields(selectedLog.duLieuCu)[field])}</td>

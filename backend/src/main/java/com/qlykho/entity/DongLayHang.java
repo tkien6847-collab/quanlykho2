@@ -24,6 +24,7 @@ public class DongLayHang {
 
     @Column
     private LocalDate hanSuDung;
+    private LocalDate ngaySanXuat;
 
     @Column(length = 20)
     private String tinhTrang;
@@ -61,6 +62,8 @@ public class DongLayHang {
     public void setMaLo(String maLo) { this.maLo = maLo; }
     public LocalDate getHanSuDung() { return hanSuDung; }
     public void setHanSuDung(LocalDate hanSuDung) { this.hanSuDung = hanSuDung; }
+    public LocalDate getNgaySanXuat() { return ngaySanXuat; }
+    public void setNgaySanXuat(LocalDate ngaySanXuat) { this.ngaySanXuat = ngaySanXuat; }
     public String getTinhTrang() { return tinhTrang; }
     public void setTinhTrang(String tinhTrang) { this.tinhTrang = tinhTrang; }
     public String getViTri() { return viTri; }

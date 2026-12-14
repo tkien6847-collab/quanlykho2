@@ -123,6 +123,7 @@ class SoKho {
         lot.setMaHH(line.getMaHH());
         lot.setMaLo(line.getMaLo());
         lot.setTinhTrang(line.getTinhTrang());
+        lot.setNgaySanXuat(line.getNgaySanXuat());
         lot.setHanSuDung(line.getHanSuDung());
         lot.setNgayNhap(receipt.getNgayNhap());
         lot.setViTri(slot.getMaViTriCode());
@@ -174,6 +175,7 @@ class SoKho {
                 pick.setTonLoId(lot.getId());
                 pick.setMaHH(product);
                 pick.setMaLo(lot.getMaLo());
+                pick.setNgaySanXuat(lot.getNgaySanXuat());
                 pick.setHanSuDung(lot.getHanSuDung());
                 pick.setTinhTrang(lot.getTinhTrang());
                 pick.setViTri(location.getMaViTriCode());

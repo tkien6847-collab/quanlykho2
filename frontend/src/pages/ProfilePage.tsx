@@ -1,7 +1,12 @@
+/**
+ * Màn hình hồ sơ cá nhân: xem và cập nhật thông tin nhân viên của người đang đăng nhập.
+ * Gọi /api/auth/me/profile; backend xác định hồ sơ theo phiên đăng nhập.
+ */
 import { useEffect, useState, type FormEvent } from "react";
 import { apiRequest } from "../services/api";
 import type { PersonalProfile } from "../types";
 
+// Backend xác định hồ sơ từ phiên đăng nhập, giao diện không gửi mã nhân viên để chọn hồ sơ.
 const profileEndpoint = "/api/auth/me/profile";
 
 const fields = [
@@ -44,6 +49,7 @@ export default function ProfilePage() {
     setError("");
     setNotice("");
     try {
+      // Ngày sinh bỏ trống gửi null để backend nhận đúng kiểu ngày tùy chọn.
       const updatedProfile = await apiRequest<PersonalProfile>(profileEndpoint, {
         method: "PUT",
         body: JSON.stringify({ ...profile, ngaySinh: profile.ngaySinh || null }),
@@ -60,9 +66,21 @@ export default function ProfilePage() {
   return (
     <section className="workspace-page">
       <section className="panel form-panel profile-panel">
-        {loading && <div className="loading-state" role="status">Đang tải thông tin cá nhân…</div>}
-        {error && <div className="alert alert-error" role="alert">{error}</div>}
-        {notice && <div className="alert alert-success" role="status">{notice}</div>}
+        {loading && (
+          <div className="loading-state" role="status">
+            Đang tải thông tin cá nhân…
+          </div>
+        )}
+        {error && (
+          <div className="alert alert-error" role="alert">
+            {error}
+          </div>
+        )}
+        {notice && (
+          <div className="alert alert-success" role="status">
+            {notice}
+          </div>
+        )}
         {profile && (
           <form className="form-grid" autoComplete="off" onSubmit={(event) => void save(event)}>
             {fields.map(({ key, label, type, maxLength }) => (
