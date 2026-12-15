@@ -175,7 +175,7 @@ export default function useAccountsPage() {
       setError(e instanceof Error ? e.message : "Không cập nhật được trạng thái.");
     }
   };
-
+ // api tạo tài khoản mới, gửi mật khẩu qua email và load lại danh sách tài khoản
   const createAccount = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setAccountError("");

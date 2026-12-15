@@ -47,6 +47,7 @@ export default function CreateAccountDialog({ state }: { state: AccountsPageStat
                 {accountError}
               </div>
             )}
+     
             <form
               className="form-stack"
               autoComplete="off"

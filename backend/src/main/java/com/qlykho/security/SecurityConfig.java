@@ -62,6 +62,7 @@ public class SecurityConfig {
                         .hasAnyRole("ADMIN", "MANAGER", "EMPLOYEE")
                         .requestMatchers(HttpMethod.PATCH, "/api/phieu-nhap/*/trang-thai", "/api/phieu-xuat/*/trang-thai")
                         .hasAnyRole("ADMIN", "MANAGER")
+                        //chỉ admin mới được gọi post tạo tài khoản ở dưới
                         .requestMatchers(HttpMethod.POST, "/api/tai-khoan").hasRole("ADMIN")
                         .requestMatchers("/api/tai-khoan/**").hasRole("ADMIN")
                         .requestMatchers("/api/nhat-ky", "/api/nhat-ky/**").hasRole("ADMIN")
