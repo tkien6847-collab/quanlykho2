@@ -7,6 +7,12 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.ColumnDefault;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "NHACUNGCAP")
@@ -38,6 +44,16 @@ public class NhaCungCap {
     @ColumnDefault("'" + HOAT_DONG + "'")
     private String trangThai = HOAT_DONG;
 
+    @JsonIgnore
+    @ManyToMany
+    @JoinTable(name = "NHA_CUNG_CAP_HANG_HOA",
+            joinColumns = @JoinColumn(name = "MaNCC"),
+            inverseJoinColumns = @JoinColumn(name = "MaHH"))
+    private Set<HangHoa> matHang = new HashSet<>();
+
+    @jakarta.persistence.Transient
+    private Long soMatHangCungCap;
+
     public NhaCungCap() {
     }
 
@@ -55,4 +71,7 @@ public class NhaCungCap {
     public void setDiaChi(String diaChi) { this.diaChi = diaChi; }
     public String getTrangThai() { return trangThai; }
     public void setTrangThai(String trangThai) { this.trangThai = trangThai; }
+    public Set<HangHoa> getMatHang() { return matHang; }
+    public Long getSoMatHangCungCap() { return soMatHangCungCap; }
+    public void setSoMatHangCungCap(Long soMatHangCungCap) { this.soMatHangCungCap = soMatHangCungCap; }
 }

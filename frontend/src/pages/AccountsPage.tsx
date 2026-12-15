@@ -117,7 +117,6 @@ export default function AccountsPage() {
                   <th scope="col">STT</th>
                   <th>Họ tên</th>
                   <th>Vai trò</th>
-                  <th>Super Admin</th>
                   <th>Thông tin liên lạc</th>
                   <th>Trạng thái</th>
                   <th>Thao tác</th>
@@ -158,7 +157,6 @@ export default function AccountsPage() {
                         </button>
                       </div>
                     </td>
-                    <td>{account.superAdmin ? "Có" : "Không"}</td>
                     <td>
                       <div>SĐT: {account.soDienThoai || "—"}</div>
                       <div>Email: {account.email || "—"}</div>

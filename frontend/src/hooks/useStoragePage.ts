@@ -17,6 +17,7 @@ export default function useStoragePage({ canManage }: { canManage: boolean }) {
   const [selectedRack, setSelectedRack] = useState("");
   const [selectedSlotCode, setSelectedSlotCode] = useState<string | null>(null);
   const [destination, setDestination] = useState("");
+  const [moveQuantity, setMoveQuantity] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -120,6 +121,7 @@ export default function useStoragePage({ canManage }: { canManage: boolean }) {
       if (event.key === "Escape") {
         setSelectedSlotCode(null);
         setDestination("");
+        setMoveQuantity("");
       }
     };
     window.addEventListener("keydown", closeOnEscape);
@@ -129,17 +131,22 @@ export default function useStoragePage({ canManage }: { canManage: boolean }) {
   // Gửi yêu cầu chuyển vị trí lên backend để kiểm tra điều kiện trước khi cập nhật giao diện.
   const moveProduct = async (product: Product) => {
     if (!product.maHH || !destination) return;
+    const quantity = Number(moveQuantity);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > product.soLuongTon) {
+      setError(`Số lượng chuyển phải từ 1 đến ${product.soLuongTon}.`);
+      return;
+    }
     setSaving(true);
     setError("");
     setNotice("");
     try {
       await apiRequest(`/api/vi-tri-kho/hang-hoa/${encodeURIComponent(product.maHH)}`, {
         method: "PATCH",
-        body: JSON.stringify({ maViTriCode: destination, tuViTri: selectedSlotCode }),
+        body: JSON.stringify({ maViTriCode: destination, tuViTri: selectedSlotCode, soLuong: quantity }),
       });
-      setNotice(`Đã chuyển ${product.tenHH} đến ${destination}.`);
-      setSelectedSlotCode(destination);
+      setNotice(`Đã chuyển ${quantity} ${product.donViTinh} ${product.tenHH} đến ${destination}.`);
       setDestination("");
+      setMoveQuantity("");
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Không thể chuyển vị trí.");
@@ -272,6 +279,8 @@ export default function useStoragePage({ canManage }: { canManage: boolean }) {
     setSelectedSlotCode,
     destination,
     setDestination,
+    moveQuantity,
+    setMoveQuantity,
     loading,
     saving,
     error,

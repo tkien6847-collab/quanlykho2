@@ -5,6 +5,7 @@
 import { useState } from "react";
 import DirectoryList, { type DirectoryConfig } from "../components/DirectoryList";
 import type { Customer, Supplier } from "../types";
+import SupplierDetailDialog from "../components/SupplierDetailDialog";
 
 const suppliersDirectory: DirectoryConfig<Supplier> = {
   noun: "nhà cung cấp",
@@ -20,9 +21,8 @@ const suppliersDirectory: DirectoryConfig<Supplier> = {
   ],
   columns: [
     { key: "tenNCC", label: "Tên nhà cung cấp" },
-    { key: "soDienThoai", label: "Điện thoại" },
-    { key: "email", label: "Email" },
-    { key: "diaChi", label: "Địa chỉ" },
+    { key: "maNccCode", label: "Mã nhà cung cấp" },
+    { key: "soMatHangCungCap", label: "Số mặt hàng cung cấp", render: (supplier) => supplier.soMatHangCungCap ?? 0 },
   ],
 };
 
@@ -48,6 +48,8 @@ const customersDirectory: DirectoryConfig<Customer> = {
 
 export default function PartnersPage() {
   const [selected, setSelected] = useState<"suppliers" | "customers">("suppliers");
+  const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
+  const [updatedSupplier, setUpdatedSupplier] = useState<Supplier | null>(null);
   return (
     <section className="workspace-page">
       <div className="tabs" role="tablist" aria-label="Loại đối tác">
@@ -69,10 +71,11 @@ export default function PartnersPage() {
         </button>
       </div>
       {selected === "suppliers" ? (
-        <DirectoryList key="suppliers" config={suppliersDirectory} />
+        <DirectoryList key="suppliers" config={{ ...suppliersDirectory, onItemClick: setSelectedSupplier }} updatedItem={updatedSupplier} />
       ) : (
         <DirectoryList key="customers" config={customersDirectory} />
       )}
+      {selectedSupplier && <SupplierDetailDialog supplier={selectedSupplier} onClose={() => setSelectedSupplier(null)} onSaved={(updated) => { setSelectedSupplier(updated); setUpdatedSupplier(updated); }} />}
     </section>
   );
 }

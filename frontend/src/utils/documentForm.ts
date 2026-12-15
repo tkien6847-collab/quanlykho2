@@ -31,6 +31,20 @@ const scanValue = (data: Record<string, unknown>, ...keys: string[]) => {
   return value == null ? "" : String(value).trim();
 };
 
+// Chuẩn hóa ngày từ QR về định dạng của input date và DTO backend.
+function scanDate(value: string, label: string): string {
+  if (!value) return "";
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/.exec(value);
+  const local = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(value);
+  const normalized = iso ? `${iso[1]}-${iso[2]}-${iso[3]}`
+    : local ? `${local[3]}-${local[2].padStart(2, "0")}-${local[1].padStart(2, "0")}` : "";
+  const parsed = new Date(`${normalized}T00:00:00Z`);
+  if (!normalized || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== normalized) {
+    throw new Error(`${label} trong mã quét phải là ngày hợp lệ dạng YYYY-MM-DD hoặc DD/MM/YYYY.`);
+  }
+  return normalized;
+}
+
 // Nhận mã hàng thuần hoặc JSON với các tên trường tương đương; kiểm tra dữ liệu trước khi điền.
 export function parseScannedFields(raw: string): ScannedFields {
   const value = raw.trim();
@@ -54,22 +68,19 @@ export function parseScannedFields(raw: string): ScannedFields {
   if (!code) throw new Error("QR thiếu mã hàng (maHH).");
   const quantity = scanValue(data, "soLuongNhap", "soLuongXuat", "soLuong", "quantity", "qty");
   const price = scanValue(data, "donGiaNhap", "donGiaXuat", "donGia", "unitPrice", "price");
-  const manufactured = scanValue(data, "ngaySanXuat", "manufacturingDate", "productionDate").slice(
-    0,
-    10,
+  const manufactured = scanDate(
+    scanValue(data, "ngaySanXuat", "ngaySX", "nsx", "NSX", "manufacturingDate", "productionDate"),
+    "Ngày sản xuất",
   );
-  const expiry = scanValue(data, "hanSuDung", "expiry", "expirationDate").slice(0, 10);
+  const expiry = scanDate(
+    scanValue(data, "hanSuDung", "hsd", "HSD", "expiry", "expiryDate", "expirationDate"),
+    "Hạn sử dụng",
+  );
   if (quantity && (!Number.isInteger(Number(quantity)) || Number(quantity) <= 0)) {
     throw new Error("Số lượng trong mã quét phải là số nguyên dương.");
   }
   if (price && (!Number.isFinite(Number(price)) || Number(price) < 0)) {
     throw new Error("Đơn giá trong mã quét không hợp lệ.");
-  }
-  if (expiry && !/^\d{4}-\d{2}-\d{2}$/.test(expiry)) {
-    throw new Error("Hạn sử dụng trong mã quét phải theo dạng YYYY-MM-DD.");
-  }
-  if (manufactured && !/^\d{4}-\d{2}-\d{2}$/.test(manufactured)) {
-    throw new Error("Ngày sản xuất trong mã quét phải theo dạng YYYY-MM-DD.");
   }
   return {
     code,

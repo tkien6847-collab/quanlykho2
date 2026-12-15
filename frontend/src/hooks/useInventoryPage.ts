@@ -204,20 +204,15 @@ export default function useInventoryPage({ role }: { role: Role }) {
 
   const shownImage = preview || (!removeImage && existing?.hinhAnh);
 
-  const productStorageRacks = (product: Product) => {
-    const rackNames = new Set<string>();
+  const productStorageLocations = (product: Product) => {
+    const locationCodes = new Set<string>();
     const addLocation = (code?: string | null) => {
       if (!code) return;
       const normalizedCode = code.toLocaleUpperCase("vi");
       const slot = locations.find(
         (item) => item.maViTriCode.toLocaleUpperCase("vi") === normalizedCode,
       );
-      const rack =
-        slot?.maKe ??
-        locations.find((item) => item.maKe.toLocaleUpperCase("vi") === normalizedCode)?.maKe ??
-        /^(.*)-T\d+-\d+$/i.exec(code)?.[1] ??
-        code;
-      rackNames.add(rack);
+      locationCodes.add(slot?.maViTriCode ?? normalizedCode);
     };
     const activeLots = product.maHH
       ? lots.filter((lot) => lot.maHH === product.maHH && lot.conLai > 0)
@@ -225,20 +220,16 @@ export default function useInventoryPage({ role }: { role: Role }) {
     activeLots.forEach((lot) => addLocation(lot.viTri));
     const trackedQuantity = activeLots.reduce((total, lot) => total + lot.conLai, 0);
     if (product.soLuongTon > trackedQuantity) addLocation(product.viTriKe);
-    return (
-      [...rackNames]
-        .sort((first, second) => first.localeCompare(second, "vi", { numeric: true }))
-        .join(", ") || "—"
-    );
+    return [...locationCodes]
+      .sort((first, second) => first.localeCompare(second, "vi", { numeric: true }));
   };
 
-  const { expiring, overCapacity } = inventoryAlertSets(products, lots, locations);
+  const { expiring } = inventoryAlertSets(lots);
 
   const matchesFilter = (product: Product, filter: InventoryFilter) => {
     if (filter === "all") return true;
     if (filter === "low") return product.soLuongTon > 0 && product.soLuongTon <= 5;
     if (filter === "expiry") return product.maHH !== undefined && expiring.has(product.maHH);
-    if (filter === "over") return product.maHH !== undefined && overCapacity.has(product.maHH);
     return product.soLuongTon === 0;
   };
 
@@ -266,12 +257,6 @@ export default function useInventoryPage({ role }: { role: Role }) {
       label: "Sắp hết hạn",
       icon: "⌛",
       count: searchedProducts.filter((product) => matchesFilter(product, "expiry")).length,
-    },
-    {
-      id: "over",
-      label: "Vượt ngưỡng tối đa",
-      icon: "●",
-      count: searchedProducts.filter((product) => matchesFilter(product, "over")).length,
     },
     {
       id: "out",
@@ -337,9 +322,8 @@ export default function useInventoryPage({ role }: { role: Role }) {
     toggleProductStatus,
     existing,
     shownImage,
-    productStorageRacks,
+    productStorageLocations,
     expiring,
-    overCapacity,
     searchedProducts,
     filters,
     filteredProducts,

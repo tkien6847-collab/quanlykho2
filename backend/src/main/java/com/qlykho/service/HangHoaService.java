@@ -6,6 +6,7 @@ import com.qlykho.entity.KeLuuTru;
 import com.qlykho.entity.ViTriKho;
 import com.qlykho.repository.DanhMucRepository;
 import com.qlykho.repository.HangHoaRepository;
+import com.qlykho.repository.NhaCungCapRepository;
 import com.qlykho.repository.KeLuuTruRepository;
 import com.qlykho.repository.ViTriKhoRepository;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ public class HangHoaService {
     private jakarta.persistence.EntityManager entityManager;
 
     private final HangHoaRepository hangHoaRepository;
+    private final NhaCungCapRepository nhaCungCapRepository;
     private final DanhMucRepository danhMucRepository;
 
     private final TonLoRepository lots;
@@ -40,6 +42,7 @@ public class HangHoaService {
     private final NhatKyThaoTacService auditLogs;
 
     public HangHoaService(HangHoaRepository hangHoaRepository, DanhMucRepository danhMucRepository,
+                          NhaCungCapRepository nhaCungCapRepository,
                           TonLoRepository lots, DongNhapKhoRepository receipts, ChiTietPhieuXuatRepository issues,
                           AnhHangHoaService images, ViTriKhoRepository slots, KeLuuTruRepository racks,
                           NhatKyThaoTacService auditLogs) {
@@ -51,6 +54,7 @@ public class HangHoaService {
         this.receipts = receipts;
         this.issues = issues;
         this.hangHoaRepository = hangHoaRepository;
+        this.nhaCungCapRepository = nhaCungCapRepository;
         this.danhMucRepository = danhMucRepository;
     }
 
@@ -179,6 +183,8 @@ public class HangHoaService {
         if (lots.existsByMaHH(maHH) || receipts.existsByMaHH(maHH) || issues.existsById_MaHH(maHH))
             throw new IllegalArgumentException("Hàng hóa đã có tồn hoặc được sử dụng trên phiếu kho.");
         Map<String, Object> oldData = snapshot(product);
+        nhaCungCapRepository.findAll().forEach(supplier ->
+                supplier.getMatHang().removeIf(item -> maHH.equals(item.getMaHH())));
         hangHoaRepository.deleteById(maHH);
         images.deleteAfterCommit(product.getCloudinaryPublicId());
         auditLogs.ghiLog(

@@ -282,15 +282,21 @@ public class ViTriKhoService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public HangHoa chuyenViTri(String maHH, String maViTriCode, String tuViTri) {
+    public HangHoa chuyenViTri(String maHH, String maViTriCode, String tuViTri, Integer soLuong) {
         if (maViTriCode == null || maViTriCode.isBlank()) {
             throw new IllegalArgumentException("Vui lòng chọn vị trí mới.");
+        }
+        if (tuViTri == null || tuViTri.isBlank() || soLuong == null || soLuong < 1) {
+            throw new IllegalArgumentException("Vui lòng chọn vị trí nguồn và số lượng chuyển hợp lệ.");
         }
         HangHoa product = hangHoaRepository.lockById(maHH)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy hàng hóa."));
         viTriKhoRepository.lockAll();
         ViTriKho destination = viTriKhoRepository.findByMaViTriCodeIgnoreCase(maViTriCode.trim())
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy vị trí kho."));
+        if (destination.getMaViTriCode().equalsIgnoreCase(tuViTri.trim())) {
+            throw new IllegalArgumentException("Vị trí mới phải khác vị trí hiện tại.");
+        }
         if (product.getMaHH() == null) throw new IllegalArgumentException("Mã hàng hóa không hợp lệ.");
         requireCategoryAllowed(destination, product.getMaDM());
         boolean occupied = hangHoaRepository.findAll().stream()
@@ -300,19 +306,49 @@ public class ViTriKhoService {
         if (occupied) throw new IllegalArgumentException("Vị trí này đã có sản phẩm.");
         List<TonLo> active = tonLo();
         List<TonLo> moving = active.stream().filter(l -> l.getMaHH().equals(maHH)
-                && (tuViTri == null || tuViTri.equalsIgnoreCase(l.getViTri()))).toList();
-        boolean movingHome = tuViTri == null || tuViTri.equalsIgnoreCase(product.getViTriKe());
-        if (!movingHome && moving.isEmpty()) {
-            throw new IllegalArgumentException("Vị trí nguồn không còn hàng hóa này.");
-        }
+                && tuViTri.equalsIgnoreCase(l.getViTri())).toList();
+        long available = moving.stream().mapToLong(TonLo::getConLai).sum();
+        if (soLuong > available) throw new IllegalArgumentException("Số lượng chuyển vượt quá số hàng có tại ô nguồn.");
+        boolean movingHome = tuViTri.equalsIgnoreCase(product.getViTriKe());
         String code = destination.getMaViTriCode();
-        List<TonLo> stored = active.stream().filter(l -> code.equalsIgnoreCase(l.getViTri()) && !moving.contains(l)).toList();
-        long quantity = moving.stream().mapToLong(TonLo::getConLai).sum() + stored.stream().mapToLong(TonLo::getConLai).sum();
+        List<TonLo> stored = active.stream().filter(l -> code.equalsIgnoreCase(l.getViTri())).toList();
+        long quantity = soLuong + stored.stream().mapToLong(TonLo::getConLai).sum();
+        List<TonLo> selected = new ArrayList<>();
+        int remaining = soLuong;
+        for (TonLo lot : moving) {
+            if (remaining == 0) break;
+            selected.add(lot);
+            remaining -= Math.min(remaining, lot.getConLai());
+        }
         if (quantity > destination.getSucChua() || stored.stream().anyMatch(l -> !l.getMaHH().equals(maHH))
-                || java.util.stream.Stream.concat(stored.stream(), moving.stream()).map(TonLo::getTinhTrang).distinct().count() > 1)
+                || java.util.stream.Stream.concat(stored.stream(), selected.stream()).map(TonLo::getTinhTrang).distinct().count() > 1)
             throw new IllegalArgumentException("Ô đích thiếu sức chứa hoặc không phù hợp với tình trạng lô hàng.");
-        moving.forEach(l -> l.setViTri(code));
-        if (movingHome) product.setViTriKe(code);
+        remaining = soLuong;
+        for (TonLo lot : selected) {
+            int moved = Math.min(remaining, lot.getConLai());
+            if (moved == lot.getConLai()) {
+                lot.setViTri(code);
+            } else {
+                TonLo split = new TonLo();
+                split.setMaPN(lot.getMaPN());
+                split.setMaDong(lot.getMaDong());
+                split.setMaHH(lot.getMaHH());
+                split.setMaLo(lot.getMaLo());
+                split.setNgaySanXuat(lot.getNgaySanXuat());
+                split.setHanSuDung(lot.getHanSuDung());
+                split.setTinhTrang(lot.getTinhTrang());
+                split.setNgayNhap(lot.getNgayNhap());
+                split.setViTri(code);
+                split.setViTriNhap(lot.getViTriNhap());
+                split.setSoLuongNhap(moved);
+                split.setConLai(moved);
+                lot.setSoLuongNhap(lot.getSoLuongNhap() - moved);
+                lot.setConLai(lot.getConLai() - moved);
+                stock.save(split);
+            }
+            remaining -= moved;
+        }
+        if (movingHome && soLuong == available) product.setViTriKe(code);
         return hangHoaRepository.save(product);
     }
 

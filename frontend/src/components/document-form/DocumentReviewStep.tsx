@@ -36,6 +36,9 @@ export default function DocumentReviewStep({ state }: { state: DocumentFormState
                 <h4 className="mb-2 mt-0 font-semibold">
                   {item?.tenHH ?? (row.productName || row.product)} · {row.qty} · Lô {row.lot}
                 </h4>
+                <p className="mb-3 mt-0 text-sm text-slate-600">
+                  NSX: {row.manufactured || "Không có"} · HSD: {row.expiry || "Không có"}
+                </p>
                 <ul className="m-0 list-inside list-disc text-sm text-slate-700">
                   {locations.map(([code, quantity]) => (
                     <li key={code}>

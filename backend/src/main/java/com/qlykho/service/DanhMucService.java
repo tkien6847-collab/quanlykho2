@@ -55,6 +55,35 @@ public class DanhMucService {
     }
 
     @Transactional
+    public DanhMucDanhSachResponse suaDanhMuc(Integer maDM, TaoDanhMucRequest request) {
+        if (request == null || request.tenDM() == null || request.tenDM().isBlank()) {
+            throw new IllegalArgumentException("Vui lòng nhập tên danh mục.");
+        }
+        String tenDM = request.tenDM().strip();
+        String moTa = request.moTa() == null ? "" : request.moTa().strip();
+        if (tenDM.length() > 100 || moTa.length() > 200) {
+            throw new IllegalArgumentException("Tên danh mục tối đa 100 ký tự và mô tả tối đa 200 ký tự.");
+        }
+        DanhMuc category = danhMucRepository.findById(maDM)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy danh mục."));
+        if (danhMucRepository.findFirstByTenDMIgnoreCase(tenDM)
+                .filter(existing -> !existing.getMaDM().equals(maDM)).isPresent()) {
+            throw new IllegalArgumentException("Tên danh mục đã tồn tại.");
+        }
+        category.setTenDM(tenDM);
+        category.setMoTa(moTa.isEmpty() ? null : moTa);
+        try {
+            danhMucRepository.saveAndFlush(category);
+        } catch (DataIntegrityViolationException exception) {
+            throw new IllegalArgumentException("Tên danh mục đã tồn tại.", exception);
+        }
+        long soMatHang = danhMucRepository.findDirectory().stream()
+                .filter(row -> row.maDM().equals(maDM)).findFirst()
+                .map(DanhMucDanhSachResponse::soMatHang).orElse(0L);
+        return new DanhMucDanhSachResponse(maDM, tenDM, category.getMoTa(), soMatHang, category.getTrangThai());
+    }
+
+    @Transactional
     public DanhMuc capNhatTrangThai(Integer maDM, String trangThai) {
         if (!DanhMuc.HOAT_DONG.equals(trangThai) && !DanhMuc.NGUNG_HOAT_DONG.equals(trangThai)) {
             throw new IllegalArgumentException("Trạng thái danh mục không hợp lệ.");

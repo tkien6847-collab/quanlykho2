@@ -112,6 +112,7 @@ export interface Supplier {
   email: string;
   diaChi: string;
   trangThai: ActivityStatus;
+  soMatHangCungCap?: number;
 }
 
 export interface Customer {

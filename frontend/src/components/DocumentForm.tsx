@@ -80,6 +80,7 @@ export default function DocumentForm({
             <p>
               Mỗi QR nên chứa một mặt hàng ở dạng JSON. Danh mục có thể lấy từ mã hàng đã có hoặc
               trường tenDM trong QR; mã lô tự tăng khi thêm dòng.
+              NSX/HSD nhận các trường ngaySanXuat/hanSuDung hoặc NSX/HSD, theo dạng YYYY-MM-DD hoặc DD/MM/YYYY.
             </p>
             <pre className="overflow-x-auto rounded bg-slate-50 p-2 text-xs">{`{"maHH":"900003","tenHH":"Dây đai PP","tenDM":"Thiết bị đóng gói","soLuongNhap":10,"donGiaNhap":125000,"ngaySanXuat":"2026-08-20","hanSuDung":"2028-08-20"}`}</pre>
             <p className="mb-0">

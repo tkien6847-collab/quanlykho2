@@ -51,6 +51,6 @@ public class ViTriKhoController {
 
     @PatchMapping("/hang-hoa/{maHH}")
     public HangHoa chuyenViTri(@PathVariable String maHH, @RequestBody ChuyenViTriRequest request) {
-        return viTriKhoService.chuyenViTri(maHH, request.maViTriCode(), request.tuViTri());
+        return viTriKhoService.chuyenViTri(maHH, request.maViTriCode(), request.tuViTri(), request.soLuong());
     }
 }

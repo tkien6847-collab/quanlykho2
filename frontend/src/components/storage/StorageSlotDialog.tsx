@@ -14,7 +14,11 @@ export default function StorageSlotDialog({ state }: { state: StoragePageState }
     setSelectedSlotCode,
     destination,
     setDestination,
+    moveQuantity,
+    setMoveQuantity,
     saving,
+    error,
+    notice,
     selectedSlot,
     slotProducts,
     moveProduct,
@@ -28,6 +32,7 @@ export default function StorageSlotDialog({ state }: { state: StoragePageState }
             if (event.target === event.currentTarget) {
               setSelectedSlotCode(null);
               setDestination("");
+              setMoveQuantity("");
             }
           }}
         >
@@ -51,11 +56,13 @@ export default function StorageSlotDialog({ state }: { state: StoragePageState }
                 onClick={() => {
                   setSelectedSlotCode(null);
                   setDestination("");
+                  setMoveQuantity("");
                 }}
               >
                 Đóng
               </button>
             </div>
+            {(error || notice) && <div className={`alert ${error ? "alert-error" : "alert-success"}`} role={error ? "alert" : "status"}>{error || notice}</div>}
             {slotProducts.length ? (
               <>
                 <div className="table-wrap">
@@ -112,10 +119,21 @@ export default function StorageSlotDialog({ state }: { state: StoragePageState }
                             ))}
                         </select>
                       </label>
+                      <label className="field storage-move-quantity">
+                        <span>Số lượng chuyển (tối đa {product.soLuongTon})</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={product.soLuongTon}
+                          step={1}
+                          value={moveQuantity}
+                          onChange={(event) => setMoveQuantity(event.target.value)}
+                        />
+                      </label>
                       <button
                         type="button"
                         className="button button-primary"
-                        disabled={!destination || saving}
+                        disabled={!destination || !moveQuantity || saving}
                         onClick={() => void moveProduct(product)}
                       >
                         {saving ? "Đang chuyển..." : "Chuyển vị trí"}

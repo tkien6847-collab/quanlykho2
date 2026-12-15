@@ -2,6 +2,8 @@ package com.qlykho.controller;
 
 import com.qlykho.dto.CapNhatTrangThaiRequest;
 import com.qlykho.entity.NhaCungCap;
+import com.qlykho.dto.CapNhatMatHangNhaCungCapRequest;
+import com.qlykho.dto.CapNhatLienHeNhaCungCapRequest;
 import com.qlykho.service.NhaCungCapService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -33,6 +36,21 @@ public class NhaCungCapController {
     @PostMapping
     public ResponseEntity<NhaCungCap> themNhaCungCap(@RequestBody NhaCungCap nhaCungCap) {
         return ResponseEntity.status(HttpStatus.CREATED).body(nhaCungCapService.themNhaCungCap(nhaCungCap));
+    }
+
+    @GetMapping("/{maNCC}/hang-hoa")
+    public List<String> layMatHang(@PathVariable Integer maNCC) {
+        return nhaCungCapService.layMaHangHoa(maNCC);
+    }
+
+    @PutMapping("/{maNCC}/hang-hoa")
+    public List<String> capNhatMatHang(@PathVariable Integer maNCC, @RequestBody CapNhatMatHangNhaCungCapRequest request) {
+        return nhaCungCapService.capNhatMatHang(maNCC, request.maHangHoa());
+    }
+
+    @PutMapping("/{maNCC}/lien-he")
+    public NhaCungCap capNhatLienHe(@PathVariable Integer maNCC, @RequestBody CapNhatLienHeNhaCungCapRequest request) {
+        return nhaCungCapService.capNhatLienHe(maNCC, request);
     }
 
     @PatchMapping("/{maNCC}/trang-thai")

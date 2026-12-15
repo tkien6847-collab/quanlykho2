@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><title>FIFO FEFO UI verification</title></head><body><div id="check-result">RUNNING</div><div id="preview"></div><script type="module">
+import RefreshRuntime from '/@react-refresh';
+RefreshRuntime.injectIntoGlobalHook(window);
+window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>type=>type;window.__vite_plugin_react_preamble_installed__=true;
+try {
+ const React=(await import('/node_modules/.vite/deps/react.js')).default;
+ const {createRoot}=await import('/node_modules/.vite/deps/react-dom_client.js');
+ await import('/src/styles.css');
+ const {default:Dialog}=await import('/src/components/documents/DocumentDetailDialog.tsx');
+ const detail={"phieuXuat":{"maPX":1,"ngayXuat":"2026-12-15","tongTien":0,"ghiChu":null,"maNV":null,"maKH":null,"trangThai":null,"loai":"Xuất bán","maNCC":null,"khoDoiUng":null,"lyDoTra":null,"nguoiDuyet":null,"lucDuyet":null,"nguoiNhanHang":null,"diaChiGiao":null},"pickList":[{"id":1,"maPX":1,"tonLoId":2,"maHH":"FIFO-FEFO-TEST","maLo":"LOT-2","hanSuDung":"2026-12-22","ngaySanXuat":"2026-12-04","tinhTrang":"Đạt","viTri":"A1_T1-01","khuVuc":"A","maKe":"A1","tang":1,"viTriO":1,"canLay":6,"thucLay":null},{"id":2,"maPX":1,"tonLoId":1,"maHH":"FIFO-FEFO-TEST","maLo":"LOT-1","hanSuDung":"2027-03-15","ngaySanXuat":"2026-11-15","tinhTrang":"Đạt","viTri":"A1_T1-01","khuVuc":"A","maKe":"A1","tang":1,"viTriO":1,"canLay":3,"thucLay":null}],"chiTiet":[]};
+ const noop=()=>{};
+ const state={approval:false,inbound:false,title:'FIFO/FEFO test',detail,doc:detail.phieuXuat,picks:detail.pickList,editing:false,busy:false,counts:{},reason:'',stockProducts:null,owned:false,canEdit:false,canCount:false,actionable:false,requested:new Map(),product:code=>code,setDetail:noop,setEditing:noop,setCounts:noop,setReason:noop,setPrintMode:noop,mutate:noop};
+ createRoot(document.getElementById('preview')).render(React.createElement(Dialog,{state}));
+ let attempts=0;const timer=setInterval(()=>{
+  const rows=Array.from(document.querySelectorAll('#preview tbody tr')).map(row=>Array.from(row.cells).map(cell=>cell.textContent.trim()));
+  if(!rows.length && attempts++<40)return;
+  clearInterval(timer);
+  const passed=rows.length===detail.pickList.length&&rows.every((row,index)=>row[2]===detail.pickList[index].maLo&&row[3]===detail.pickList[index].ngaySanXuat&&row[4]===detail.pickList[index].hanSuDung&&row[6]===String(detail.pickList[index].canLay));
+  document.getElementById('check-result').textContent=passed?'PASS: lot / NSX / HSD / quantity':'FAIL: pick rows';document.body.dataset.testStatus=passed?'passed':'failed';
+ },100);
+} catch(error){document.getElementById('check-result').textContent='ERROR: '+error.message;document.body.dataset.testStatus='failed';}
+</script></body></html>

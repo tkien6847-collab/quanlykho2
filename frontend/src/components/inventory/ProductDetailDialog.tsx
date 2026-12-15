@@ -7,7 +7,7 @@ import type { InventoryPageState } from "../../hooks/useInventoryPage";
 
 // Phần giao diện được tách từ InventoryPage.tsx; dùng chung state với màn hình cha.
 export default function ProductDetailDialog({ state }: { state: InventoryPageState }) {
-  const { selectedProduct, setSelectedProduct, startEdit, productStorageRacks } = state;
+  const { selectedProduct, setSelectedProduct, startEdit, productStorageLocations } = state;
   return (
     <>
       {selectedProduct && (
@@ -74,7 +74,7 @@ export default function ProductDetailDialog({ state }: { state: InventoryPageSta
                 </div>
                 <div>
                   <dt>Vị trí</dt>
-                  <dd>{productStorageRacks(selectedProduct)}</dd>
+                  <dd className="inventory-location-list">{productStorageLocations(selectedProduct).map((code) => <span key={code}>{code}</span>)}{productStorageLocations(selectedProduct).length === 0 && "—"}</dd>
                 </div>
                 <div>
                   <dt>Trạng thái</dt>

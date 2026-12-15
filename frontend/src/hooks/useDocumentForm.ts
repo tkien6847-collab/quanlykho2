@@ -181,8 +181,15 @@ export default function useDocumentForm({
     setPendingScan({ scanned, warnings });
   }
 
+  const scanDateError = !inbound || !pendingScan ? ""
+    : pendingScan.scanned.manufactured && pendingScan.scanned.manufactured > date
+      ? "Ngày sản xuất không được sau ngày chứng từ."
+      : pendingScan.scanned.manufactured && pendingScan.scanned.expiry && pendingScan.scanned.manufactured > pendingScan.scanned.expiry
+        ? "Hạn sử dụng không được trước ngày sản xuất." : "";
+
   function confirmScannedCode() {
     if (!pendingScan) return;
+    if (scanDateError) return;
     const { scanned, warnings } = pendingScan;
     const product = matchedProduct(scanned.code);
     if (!inbound && scanned.customer) {
@@ -480,6 +487,7 @@ export default function useDocumentForm({
     scannerOpen,
     setScannerOpen,
     pendingScan,
+    scanDateError,
     setPendingScan,
     expandedRacks,
     setExpandedRacks,

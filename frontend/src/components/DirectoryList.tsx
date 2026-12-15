@@ -34,14 +34,17 @@ export interface DirectoryConfig<T extends object> {
   createNotice?: string;
   showStatusFilter?: boolean;
   getStatus: (item: T) => ActivityStatus | null;
+  onItemClick?: (item: T) => void;
 }
 
 const pageSize = 7;
 
 export default function DirectoryList<T extends object>({
   config,
+  updatedItem,
 }: {
   config: DirectoryConfig<T>;
+  updatedItem?: T | null;
 }) {
   const { noun, endpoint, getId, getName, columns, getStatus } = config;
   const [items, setItems] = useState<T[]>([]);
@@ -76,6 +79,14 @@ export default function DirectoryList<T extends object>({
       });
     return () => controller.abort();
   }, [endpoint, getId, noun]);
+
+  // Đồng bộ kết quả lưu từ popup vào dòng hiện tại, giữ nguyên bộ lọc và phân trang.
+  useEffect(() => {
+    if (!updatedItem) return;
+    setItems((current) => current.map((item) =>
+      getId(item) === getId(updatedItem) ? { ...item, ...updatedItem } : item,
+    ));
+  }, [updatedItem, getId]);
 
   const term = normalizeSearch(search);
   const filtered = items.filter(
@@ -240,10 +251,20 @@ export default function DirectoryList<T extends object>({
                   const status = getStatus(item);
                   const active = status === "Hoạt động";
                   return (
-                    <tr key={getId(item)}>
+                    <tr
+                      key={getId(item)}
+                      className={config.onItemClick ? "directory-clickable-row" : undefined}
+                      onClick={config.onItemClick ? () => config.onItemClick?.(item) : undefined}
+                    >
                       <td>{firstRow + index + 1}</td>
-                      {columns.map(({ key, render }) => (
-                        <td key={String(key)}>{render ? render(item) : String(item[key] ?? "")}</td>
+                      {columns.map(({ key, render }, columnIndex) => (
+                        <td key={String(key)}>
+                          {columnIndex === 0 && config.onItemClick ? (
+                            <button type="button" className="directory-item-link" onClick={(event) => { event.stopPropagation(); config.onItemClick?.(item); }}>
+                              {render ? render(item) : String(item[key] ?? "")}
+                            </button>
+                          ) : render ? render(item) : String(item[key] ?? "")}
+                        </td>
                       ))}
                       <td>
                         {status ? (
@@ -260,7 +281,7 @@ export default function DirectoryList<T extends object>({
                             type="button"
                             className="button button-secondary account-action-button"
                             disabled={updatingStatus}
-                            onClick={() => void changeStatus(item)}
+                            onClick={(event) => { event.stopPropagation(); void changeStatus(item); }}
                           >
                             {active ? "Ngừng hoạt động" : "Kích hoạt"}
                           </button>

@@ -2,10 +2,16 @@ package com.qlykho.service;
 
 import com.qlykho.entity.NhaCungCap;
 import com.qlykho.repository.NhaCungCapRepository;
+import com.qlykho.repository.HangHoaRepository;
+import com.qlykho.entity.HangHoa;
+import com.qlykho.dto.CapNhatLienHeNhaCungCapRequest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.NoSuchElementException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -13,13 +19,65 @@ import java.time.format.DateTimeFormatter;
 @Service
 public class NhaCungCapService {
     private final NhaCungCapRepository nhaCungCapRepository;
+    private final HangHoaRepository hangHoaRepository;
 
-    public NhaCungCapService(NhaCungCapRepository nhaCungCapRepository) {
+    public NhaCungCapService(NhaCungCapRepository nhaCungCapRepository, HangHoaRepository hangHoaRepository) {
         this.nhaCungCapRepository = nhaCungCapRepository;
+        this.hangHoaRepository = hangHoaRepository;
     }
 
     public List<NhaCungCap> layDanhSachNhaCungCap() {
-        return nhaCungCapRepository.findAll();
+        return nhaCungCapRepository.findAll().stream().peek(supplier ->
+                supplier.setSoMatHangCungCap((long) supplier.getMatHang().size())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> layMaHangHoa(Integer maNCC) {
+        NhaCungCap supplier = nhaCungCapRepository.findById(maNCC)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy nhà cung cấp."));
+        return supplier.getMatHang().stream().map(HangHoa::getMaHH).sorted().toList();
+    }
+
+    @Transactional
+    public List<String> capNhatMatHang(Integer maNCC, List<String> maHangHoa) {
+        NhaCungCap supplier = nhaCungCapRepository.findById(maNCC)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy nhà cung cấp."));
+        if (maHangHoa == null || maHangHoa.stream().anyMatch(code -> code == null || code.isBlank())) {
+            throw new IllegalArgumentException("Danh sách mặt hàng không hợp lệ.");
+        }
+        Set<String> codes = new HashSet<>(maHangHoa);
+        List<HangHoa> products = hangHoaRepository.findAllById(codes);
+        if (products.size() != codes.size()) throw new IllegalArgumentException("Có mặt hàng không tồn tại.");
+        supplier.getMatHang().clear();
+        supplier.getMatHang().addAll(products);
+        return supplier.getMatHang().stream().map(HangHoa::getMaHH).sorted().toList();
+    }
+
+    @Transactional
+    public NhaCungCap capNhatLienHe(Integer maNCC, CapNhatLienHeNhaCungCapRequest request) {
+        if (request == null || isBlank(request.soDienThoai()) || isBlank(request.email()) || isBlank(request.diaChi())) {
+            throw new IllegalArgumentException("Vui lòng nhập đầy đủ số điện thoại, email và địa chỉ.");
+        }
+        String phone = request.soDienThoai().strip();
+        String email = request.email().strip();
+        String address = request.diaChi().strip();
+        if (phone.length() > 20 || email.length() > 100 || address.length() > 200) {
+            throw new IllegalArgumentException("Thông tin liên hệ vượt quá độ dài cho phép.");
+        }
+        NhaCungCap supplier = nhaCungCapRepository.findById(maNCC)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy nhà cung cấp."));
+        boolean duplicate = nhaCungCapRepository.findAll().stream()
+                .anyMatch(other -> !other.getMaNCC().equals(maNCC)
+                        && (phone.equals(other.getSoDienThoai()) || email.equalsIgnoreCase(other.getEmail())));
+        if (duplicate) throw new IllegalArgumentException("Số điện thoại hoặc email đã được sử dụng.");
+        supplier.setSoDienThoai(phone);
+        supplier.setEmail(email);
+        supplier.setDiaChi(address);
+        try {
+            return nhaCungCapRepository.saveAndFlush(supplier);
+        } catch (DataIntegrityViolationException exception) {
+            throw new IllegalArgumentException("Số điện thoại hoặc email đã được sử dụng.", exception);
+        }
     }
 
     @Transactional

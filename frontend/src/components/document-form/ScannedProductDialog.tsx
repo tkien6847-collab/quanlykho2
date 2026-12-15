@@ -8,7 +8,9 @@ import type { DocumentFormState } from "../../hooks/useDocumentForm";
 export default function ScannedProductDialog({ state }: { state: DocumentFormState }) {
   const {
     inbound,
+    date,
     pendingScan,
+    scanDateError,
     setPendingScan,
     matchedProduct,
     scannedCategory,
@@ -69,16 +71,20 @@ export default function ScannedProductDialog({ state }: { state: DocumentFormSta
                     <strong>{scannedProduct?.donViTinh || pendingScan.scanned.unit || "—"}</strong>
                   </div>
                   {inbound && (
-                    <div>
-                      <span>Ngày sản xuất</span>
-                      <strong>{pendingScan.scanned.manufactured || "Không có"}</strong>
-                    </div>
+                    <label className="field">
+                      <span>Ngày sản xuất (NSX)</span>
+                      <input type="date" value={pendingScan.scanned.manufactured} max={date}
+                        onChange={(event) => setPendingScan((current) => current && ({ ...current, scanned: { ...current.scanned, manufactured: event.target.value } }))} />
+                      {!pendingScan.scanned.manufactured && <small>QR chưa có NSX, bạn có thể nhập bổ sung.</small>}
+                    </label>
                   )}
                   {inbound && (
-                    <div>
-                      <span>Hạn sử dụng</span>
-                      <strong>{pendingScan.scanned.expiry || "Không có"}</strong>
-                    </div>
+                    <label className="field">
+                      <span>Hạn sử dụng (HSD)</span>
+                      <input type="date" value={pendingScan.scanned.expiry} min={pendingScan.scanned.manufactured || undefined}
+                        onChange={(event) => setPendingScan((current) => current && ({ ...current, scanned: { ...current.scanned, expiry: event.target.value } }))} />
+                      {!pendingScan.scanned.expiry && <small>QR chưa có HSD, bạn có thể nhập bổ sung.</small>}
+                    </label>
                   )}
                   {!inbound && pendingScan.scanned.customer && (
                     <div>
@@ -94,6 +100,7 @@ export default function ScannedProductDialog({ state }: { state: DocumentFormSta
                 </div>
               );
             })()}
+            {scanDateError && <div className="alert alert-error" role="alert">{scanDateError}</div>}
             <div className="wms-actions">
               <button
                 type="button"
@@ -102,7 +109,7 @@ export default function ScannedProductDialog({ state }: { state: DocumentFormSta
               >
                 Quét lại / Hủy
               </button>
-              <button type="button" className="button button-primary" onClick={confirmScannedCode}>
+              <button type="button" className="button button-primary" disabled={Boolean(scanDateError)} onClick={confirmScannedCode}>
                 Xác nhận và điền
               </button>
             </div>

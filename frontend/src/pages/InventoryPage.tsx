@@ -38,9 +38,8 @@ export default function InventoryPage({ role }: { role: Role }) {
     startAdd,
     startEdit,
     toggleProductStatus,
-    productStorageRacks,
+    productStorageLocations,
     expiring,
-    overCapacity,
     searchedProducts,
     filters,
     filteredProducts,
@@ -153,8 +152,7 @@ export default function InventoryPage({ role }: { role: Role }) {
         </div>
         <p className="inventory-filter-note">
           Sắp hết hàng: còn 1–5 sản phẩm · Sắp hết hạn: lô còn hàng hết hạn trong{" "}
-          {EXPIRY_WARNING_DAYS} ngày hoặc đã hết hạn · Vượt ngưỡng: số hàng tại ô kệ lớn hơn sức
-          chứa.
+          {EXPIRY_WARNING_DAYS} ngày hoặc đã hết hạn.
         </p>
         {loading ? (
           <div className="loading-state">Đang tải...</div>
@@ -185,7 +183,9 @@ export default function InventoryPage({ role }: { role: Role }) {
                 </tr>
               </thead>
               <tbody>
-                {visibleProducts.map((product) => (
+                {visibleProducts.map((product) => {
+                  const locations = productStorageLocations(product);
+                  return (
                   <tr
                     key={product.maHH}
                     className="inventory-product-row"
@@ -228,31 +228,35 @@ export default function InventoryPage({ role }: { role: Role }) {
                         {product.maHH && expiring.has(product.maHH) && (
                           <span className="inventory-status expiry">Sắp hết hạn</span>
                         )}
-                        {product.maHH && overCapacity.has(product.maHH) && (
-                          <span className="inventory-status over">Vượt sức chứa</span>
-                        )}
                         {product.soLuongTon > 5 &&
-                          !expiring.has(product.maHH ?? "") &&
-                          !overCapacity.has(product.maHH ?? "") && (
+                          !expiring.has(product.maHH ?? "") && (
                             <span className="inventory-status normal">Còn hàng</span>
                           )}
                       </div>
                     </td>
                     <td>{product.tenDM}</td>
-                    <td>{productStorageRacks(product)}</td>
+                    <td>
+                      <div className="inventory-location-list">
+                        {locations.slice(0, 2).map((code) => <span key={code}>{code}</span>)}
+                        {locations.length > 2 && <span>...</span>}
+                        {locations.length === 0 && "—"}
+                      </div>
+                    </td>
                     <td>{product.trangThai}</td>
                     <td>
                       <div className="row-actions">
                         <button
                           type="button"
-                          className="text-button"
+                          className="category-edit-button"
+                          title={`Sửa ${product.tenHH}`}
+                          aria-label={`Sửa hàng hóa ${product.tenHH}`}
                           disabled={saving}
                           onClick={(event) => {
                             event.stopPropagation();
                             startEdit(product);
                           }}
                         >
-                          Sửa
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.5-1 10-10a2 2 0 0 0-3-3l-10 10L4 20Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="m14.5 7.5 3 3" fill="none" stroke="currentColor" strokeWidth="1.8"/></svg>
                         </button>
                         <button
                           type="button"
@@ -268,7 +272,8 @@ export default function InventoryPage({ role }: { role: Role }) {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

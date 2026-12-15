@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,6 +41,11 @@ public class DanhMucController {
     @PostMapping
     public ResponseEntity<DanhMucDanhSachResponse> themDanhMuc(@RequestBody TaoDanhMucRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(danhMucService.themDanhMuc(request));
+    }
+
+    @PutMapping("/{maDM}")
+    public DanhMucDanhSachResponse suaDanhMuc(@PathVariable Integer maDM, @RequestBody TaoDanhMucRequest request) {
+        return danhMucService.suaDanhMuc(maDM, request);
     }
 
     @PatchMapping("/{maDM}/trang-thai")
