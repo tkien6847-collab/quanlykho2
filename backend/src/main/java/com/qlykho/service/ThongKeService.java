@@ -164,7 +164,9 @@ public class ThongKeService {
                 .map(entry -> new ThongKeBaoCaoResponse.ThongKeTheoDanhMuc(entry.getKey(),
                         categoryNames.getOrDefault(entry.getKey(), "Danh mục #" + entry.getKey()), entry.getValue()[0], entry.getValue()[1]))
                 .toList();
-        return new ThongKeBaoCaoResponse(start, end, inbound, outbound, categories);
+        return new ThongKeBaoCaoResponse(start, end, inbound, outbound, categories,
+                phieuNhapRepository.countApprovedByDateRangeAndCategory(start, end, maDM),
+                phieuXuatRepository.countApprovedByDateRangeAndCategory(start, end, maDM));
     }
 
     public ThongKeBieuDoResponse layBieuDo(String cheDo, LocalDate ngayChon, String thangChon) {

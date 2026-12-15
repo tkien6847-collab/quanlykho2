@@ -8,7 +8,9 @@ public record ThongKeBaoCaoResponse(
         LocalDate denNgay,
         Long soLuongNhap,
         Long soLuongXuat,
-        List<ThongKeTheoDanhMuc> theoDanhMuc
+        List<ThongKeTheoDanhMuc> theoDanhMuc,
+        Long soPhieuNhap,
+        Long soPhieuXuat
 ) {
     public record ThongKeTheoDanhMuc(
             Integer maDM,

@@ -187,6 +187,8 @@ export interface ReportFilterResult {
   denNgay: string;
   soLuongNhap: number;
   soLuongXuat: number;
+  soPhieuNhap: number;
+  soPhieuXuat: number;
   theoDanhMuc: { maDM: number; tenDM: string; soLuongNhap: number; soLuongXuat: number }[];
 }
 

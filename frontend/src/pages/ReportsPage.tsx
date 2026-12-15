@@ -5,7 +5,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiRequest } from "../services/api";
 import type {
-  WarehouseReport,
   ReportFilterResult,
   ReportChart,
   TopOutboundReport,
@@ -20,9 +19,8 @@ import {
 
 // Báo cáo tổng hợp, kết quả lọc và dữ liệu biểu đồ được giữ riêng để cập nhật theo từng yêu cầu.
 export default function ReportsPage() {
-  const [report, setReport] = useState<WarehouseReport | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [filter, setFilter] = useState({ tuNgay: "", denNgay: "", thang: "", maDM: "" });
+  const [filter, setFilter] = useState({ tuNgay: "", denNgay: "", maDM: "" });
   const [applied, setApplied] = useState<ReportFilterResult | null>(null);
   const [chartMode, setChartMode] = useState("7-ngay");
   const [chartDate, setChartDate] = useState(() => {
@@ -42,7 +40,7 @@ export default function ReportsPage() {
     setLoading(true);
     setError("");
     try {
-      setReport(await apiRequest<WarehouseReport>("/api/thong-ke"));
+      setApplied(await apiRequest<ReportFilterResult>("/api/thong-ke/bao-cao"));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Không thể tải thống kê.");
     } finally {
@@ -78,14 +76,6 @@ export default function ReportsPage() {
     const params = new URLSearchParams();
     if (filter.tuNgay) params.set("tuNgay", filter.tuNgay);
     if (filter.denNgay) params.set("denNgay", filter.denNgay);
-    if (filter.thang) {
-      const [year, month] = filter.thang.split("-").map(Number);
-      params.set("tuNgay", `${filter.thang}-01`);
-      params.set(
-        "denNgay",
-        `${filter.thang}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`,
-      );
-    }
     if (filter.maDM) params.set("maDM", filter.maDM);
     try {
       setApplied(
@@ -123,25 +113,11 @@ export default function ReportsPage() {
   }, [loadChart]);
 
   const formatQuantity = (quantity: number) => new Intl.NumberFormat("vi-VN").format(quantity);
-  const monthLabel = report
-    ? new Date(`${report.thang}-01T00:00:00`).toLocaleDateString("vi-VN", {
-        month: "long",
-        year: "numeric",
-      })
+  const dateRange = applied
+    ? applied.tuNgay === applied.denNgay
+      ? applied.tuNgay
+      : `${applied.tuNgay} – ${applied.denNgay}`
     : "";
-
-  const dailyInbound = applied
-    ? applied.tuNgay === applied.denNgay
-      ? applied.soLuongNhap
-      : 0
-    : (report?.soLuongNhapTrongNgay ?? 0);
-  const dailyOutbound = applied
-    ? applied.tuNgay === applied.denNgay
-      ? applied.soLuongXuat
-      : 0
-    : (report?.soLuongXuatTrongNgay ?? 0);
-  const monthlyInbound = applied ? applied.soLuongNhap : (report?.soLuongNhapTrongThang ?? 0);
-  const monthlyOutbound = applied ? applied.soLuongXuat : (report?.soLuongXuatTrongThang ?? 0);
 
   return (
     <section className="workspace-page">
@@ -149,7 +125,7 @@ export default function ReportsPage() {
         <div className="panel-heading">
           <div>
             <h2>Báo cáo nhập / xuất</h2>
-            <p>Lọc số liệu theo ngày, tháng và danh mục.</p>
+            <p>Lọc số liệu theo khoảng ngày và danh mục.</p>
           </div>
         </div>
         {error && (
@@ -163,9 +139,8 @@ export default function ReportsPage() {
             <input
               type="date"
               value={filter.tuNgay}
-              disabled={Boolean(filter.thang)}
               onChange={(event) =>
-                setFilter((current) => ({ ...current, tuNgay: event.target.value, thang: "" }))
+                setFilter((current) => ({ ...current, tuNgay: event.target.value }))
               }
             />
           </label>
@@ -174,9 +149,8 @@ export default function ReportsPage() {
             <input
               type="date"
               value={filter.denNgay}
-              disabled={Boolean(filter.thang)}
               onChange={(event) =>
-                setFilter((current) => ({ ...current, denNgay: event.target.value, thang: "" }))
+                setFilter((current) => ({ ...current, denNgay: event.target.value }))
               }
             />
           </label>
@@ -204,8 +178,8 @@ export default function ReportsPage() {
               className="button button-secondary"
               type="button"
               onClick={() => {
-                setFilter({ tuNgay: "", denNgay: "", thang: "", maDM: "" });
-                setApplied(null);
+                setFilter({ tuNgay: "", denNgay: "", maDM: "" });
+                void load();
                 void apiRequest<TopOutboundReport>("/api/thong-ke/top-san-pham-xuat")
                   .then(setTopOutbound)
                   .catch(() => setExtraError("Không thể tải Top sản phẩm xuất."));
@@ -221,54 +195,25 @@ export default function ReportsPage() {
           <>
             <div className="report-grid report-grid-two-rows">
               <article className="report-card">
-                <span>Nhập trong ngày · {report?.ngay}</span>
-                <strong>{formatQuantity(dailyInbound)}</strong>
+                <span>Tổng số lượng nhập · {dateRange}</span>
+                <strong>{formatQuantity(applied?.soLuongNhap ?? 0)}</strong>
                 <small>sản phẩm</small>
               </article>
               <article className="report-card">
-                <span>Xuất trong ngày · {report?.ngay}</span>
-                <strong>{formatQuantity(dailyOutbound)}</strong>
+                <span>Tổng số lượng xuất · {dateRange}</span>
+                <strong>{formatQuantity(applied?.soLuongXuat ?? 0)}</strong>
                 <small>sản phẩm</small>
               </article>
               <article className="report-card">
-                <span>Nhập trong tháng · {filter.thang || monthLabel}</span>
-                <strong>{formatQuantity(monthlyInbound)}</strong>
-                <small>sản phẩm</small>
+                <span>Tổng số phiếu nhập · {dateRange}</span>
+                <strong>{formatQuantity(applied?.soPhieuNhap ?? 0)}</strong>
+                <small>phiếu</small>
               </article>
               <article className="report-card">
-                <span>Xuất trong tháng · {filter.thang || monthLabel}</span>
-                <strong>{formatQuantity(monthlyOutbound)}</strong>
-                <small>sản phẩm</small>
+                <span>Tổng số phiếu xuất · {dateRange}</span>
+                <strong>{formatQuantity(applied?.soPhieuXuat ?? 0)}</strong>
+                <small>phiếu</small>
               </article>
-            </div>
-            <div className="table-wrap report-category-table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Danh mục</th>
-                    <th>Nhập</th>
-                    <th>Xuất</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {applied?.theoDanhMuc.map((row) => (
-                    <tr key={row.maDM}>
-                      <th scope="row">{row.tenDM}</th>
-                      <td>{formatQuantity(row.soLuongNhap)}</td>
-                      <td>{formatQuantity(row.soLuongXuat)}</td>
-                    </tr>
-                  ))}
-                  {(!applied || applied.theoDanhMuc.length === 0) && (
-                    <tr>
-                      <td colSpan={3} className="report-empty-row">
-                        {applied
-                          ? "Không có dữ liệu cho bộ lọc này."
-                          : "Chọn bộ lọc và nhấn Tìm kiếm để xem thông tin nhập xuất."}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
             </div>
           </>
         )}
