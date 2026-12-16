@@ -25,11 +25,14 @@ public class PhieuNhapService {
     private final QuyTrinhKho rules;
     private final SoKho ledger;
     private final NhatKyThaoTacService auditLogs;
+    private final MaPhieuService maPhieuService;
+    private final NhanVienRepository staffRepository;
 
     public PhieuNhapService(PhieuNhapRepository documents, DongNhapKhoRepository details,
             PhanBoViTriNhapRepository locationAllocations, ViTriKhoRepository locations,
             KeLuuTruRepository racks, HangHoaRepository products, DanhMucRepository categories, QuyTrinhKho rules,
-            SoKho ledger, NhatKyThaoTacService auditLogs) {
+            SoKho ledger, NhatKyThaoTacService auditLogs, MaPhieuService maPhieuService,
+            NhanVienRepository staffRepository) {
         this.documents = documents;
         this.details = details;
         this.locationAllocations = locationAllocations;
@@ -40,9 +43,24 @@ public class PhieuNhapService {
         this.rules = rules;
         this.ledger = ledger;
         this.auditLogs = auditLogs;
+        this.maPhieuService = maPhieuService;
+        this.staffRepository = staffRepository;
     }
 
-    public List<PhieuNhap> layDanhSachPhieuNhap() { return documents.findAll(); }
+    public List<PhieuNhap> layDanhSachPhieuNhap() {
+        List<PhieuNhap> list = documents.findAll();
+        Map<Integer, NhanVien> names = new HashMap<>();
+        staffRepository.findAllById(list.stream().map(PhieuNhap::getMaNV).filter(Objects::nonNull).distinct().toList())
+                .forEach(person -> names.put(person.getMaNV(), person));
+        list.forEach(document -> {
+            NhanVien person = names.get(document.getMaNV());
+            if (person != null) {
+                document.setTenNguoiLap(person.getHoTen());
+                document.setSoNguoiLap(person.getSoHienThi());
+            }
+        });
+        return list;
+    }
 
     private PhieuNhap lock(Integer id) {
         return documents.lockById(id).orElseThrow(() -> new NoSuchElementException("Không tìm thấy phiếu."));
@@ -63,7 +81,12 @@ public class PhieuNhapService {
         rules.validateHeader(true, kind, request.maNCC(), request.maKH(), request.khoDoiUng(), request.ngayNhap(), request.ghiChu());
         require(request.chiTiet() != null && !request.chiTiet().isEmpty(), "Cần ít nhất một dòng thực nhận.");
         receipt.setMaNV(staff);
+        staffRepository.findById(staff).ifPresent(person -> {
+            receipt.setTenNguoiLap(person.getHoTen());
+            receipt.setSoNguoiLap(person.getSoHienThi());
+        });
         receipt.setNgayNhap(request.ngayNhap());
+        if (id == null) receipt.setMaPhieu(maPhieuService.next("PN", request.ngayNhap()));
         receipt.setLoai(kind);
         receipt.setMaNCC(NCC.equals(kind) ? request.maNCC() : null);
         receipt.setMaKH(KH_TRA.equals(kind) ? request.maKH() : null);
@@ -84,6 +107,8 @@ public class PhieuNhapService {
             validateLine(productCode, line.soLuongNhap(), line.donGiaNhap());
             requireText(productCode, 128, "Mã hàng hóa không được để trống và tối đa 128 ký tự.");
             HangHoa product = products.findById(productCode).orElseGet(() -> createProduct(line, productCode));
+            require(!"Ngừng hoạt động".equals(product.getTrangThai()),
+                    "Hàng hóa " + productCode + " đã ngừng hoạt động. Hãy kích hoạt lại trước khi chọn vị trí nhập.");
             requireText(line.maLo(), 60, "Cần nhập mã lô (tối đa 60 ký tự).");
             require(line.tinhTrang() != null && Set.of(DAT, LOI, HONG).contains(line.tinhTrang()), "Cần chọn tình trạng hàng.");
             require(line.ngaySanXuat() == null || !line.ngaySanXuat().isAfter(receipt.getNgayNhap()),
@@ -118,7 +143,7 @@ public class PhieuNhapService {
         savedLines.forEach(line -> line.setPhanBoViTri(
                 locationAllocations.findByMaDongOrderById(line.getMaDong())));
         auditLogs.ghiLog(
-                "PHIEU_NHAP", id == null ? "THEM_MOI" : "CAP_NHAT", "Phiếu nhập (#PN" + receipt.getMaPN() + ")",
+                "PHIEU_NHAP", id == null ? "THEM_MOI" : "CAP_NHAT", "Phiếu nhập (" + receipt.getMaPhieu() + ")",
                 id == null ? "Tạo phiếu nhập tạm." : "Cập nhật phiếu nhập tạm.",
                 oldData,
                 snapshot(receipt, savedLines)
@@ -186,7 +211,7 @@ public class PhieuNhapService {
         String oldStatus = receipt.getTrangThai();
         receipt.setTrangThai(CHO);
         auditLogs.ghiLog(
-                "PHIEU_NHAP", "DOI_TRANG_THAI", "Phiếu nhập (#PN" + id + ")",
+                "PHIEU_NHAP", "DOI_TRANG_THAI", "Phiếu nhập (" + receipt.getMaPhieu() + ")",
                 "Gửi phiếu nhập để duyệt.",
                 Map.of("trangThai", oldStatus),
                 Map.of("trangThai", receipt.getTrangThai())
@@ -211,7 +236,7 @@ public class PhieuNhapService {
             receipt.setLucDuyet(LocalDateTime.now(MUI_GIO));
         }
         auditLogs.ghiLog(
-                "PHIEU_NHAP", "DOI_TRANG_THAI", "Phiếu nhập (#PN" + id + ")",
+                "PHIEU_NHAP", "DOI_TRANG_THAI", "Phiếu nhập (" + receipt.getMaPhieu() + ")",
                 "Chuyển trạng thái phiếu nhập từ " + oldStatus + " sang " + receipt.getTrangThai() + ".",
                 Map.of("trangThai", oldStatus),
                 Map.of("trangThai", receipt.getTrangThai())

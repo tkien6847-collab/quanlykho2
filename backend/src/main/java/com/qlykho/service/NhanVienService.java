@@ -33,6 +33,7 @@ public class NhanVienService {
     private final PhieuXuatRepository phieuXuatRepository;
     private final VaiTroRepository vaiTroRepository;
     private final TaiKhoanService taiKhoanService;
+    private final SoNhanVienService soNhanVienService;
 
     public NhanVienService(
             NhanVienRepository nhanVienRepository,
@@ -40,7 +41,7 @@ public class NhanVienService {
             PhieuNhapRepository phieuNhapRepository,
             PhieuXuatRepository phieuXuatRepository,
             VaiTroRepository vaiTroRepository,
-            TaiKhoanService taiKhoanService
+            TaiKhoanService taiKhoanService, SoNhanVienService soNhanVienService
     ) {
         this.nhanVienRepository = nhanVienRepository;
         this.taiKhoanRepository = taiKhoanRepository;
@@ -48,6 +49,7 @@ public class NhanVienService {
         this.phieuXuatRepository = phieuXuatRepository;
         this.vaiTroRepository = vaiTroRepository;
         this.taiKhoanService = taiKhoanService;
+        this.soNhanVienService = soNhanVienService;
     }
 
     @Transactional(readOnly = true)
@@ -124,6 +126,7 @@ public class NhanVienService {
     public NhanVien themNhanVien(NhanVien nhanVien) {
         ThongTinCaNhan profile = validateDirectoryEntry(nhanVien, null);
         nhanVien.setMaNV(null);
+        nhanVien.setSoHienThi(soNhanVienService.next());
         nhanVien.setChucVu(nhanVien.getChucVu().strip());
         applyProfile(nhanVien, profile);
         return displayEmployee(nhanVienRepository.save(nhanVien), null);
@@ -177,6 +180,7 @@ public class NhanVienService {
         String username = account == null ? "" : account.getTenDangNhap();
         NhanVien display = new NhanVien();
         display.setMaNV(employee.getMaNV());
+        display.setSoHienThi(employee.getSoHienThi());
         display.setChucVu(ThongTinNhanVienText.suaMaHoaCu(employee.getChucVu()));
         applyProfile(display, ThongTinNhanVienText.hoSoHienThi(employee, username));
         return display;

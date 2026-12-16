@@ -16,7 +16,7 @@ export default function DocumentPrint({ state }: { state: DocumentPageState }) {
         createPortal(
           <article id="wms-print">
             <h1>
-              {printMode === "tem" ? "Tem vận chuyển" : "Phiếu xuất kho"} #{doc.maPX}
+              {printMode === "tem" ? "Tem vận chuyển" : "Phiếu xuất kho"} {doc.maPhieu || `#${doc.maPX}`}
             </h1>
             <p>
               {doc.ngayXuat} · {doc.loai || "Xuất bán"} · {partner(doc)}
@@ -33,7 +33,7 @@ export default function DocumentPrint({ state }: { state: DocumentPageState }) {
                   </p>
                 ))}
                 <p>
-                  Người lập · NV #{doc.maNV}　 Người duyệt · {doc.nguoiDuyet || "—"}
+                  Người lập · {doc.tenNguoiLap || "Chưa có tên"} (NV #{doc.soNguoiLap ?? doc.maNV})　 Người duyệt · {doc.nguoiDuyet || "—"}
                 </p>
               </>
             )}

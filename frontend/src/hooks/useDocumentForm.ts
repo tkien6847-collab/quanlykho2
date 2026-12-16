@@ -275,6 +275,7 @@ export default function useDocumentForm({
   // Gợi ý ô theo sức chứa còn lại, danh mục, mã hàng và tình trạng của hàng đang cất.
   function slotOptions(rowIndex: number): SlotOption[] {
     const row = rows[rowIndex];
+    if (matchedProduct(row.product)?.trangThai === "Ngừng hoạt động") return [];
     const productLocation = catalog.products.find(
       (product) => product.maHH === row.product.trim(),
     )?.viTriKe;
@@ -358,6 +359,9 @@ export default function useDocumentForm({
   function allocationError(): string {
     for (let index = 0; index < rows.length; index += 1) {
       const row = rows[index];
+      if (matchedProduct(row.product)?.trangThai === "Ngừng hoạt động") {
+        return `Hàng hóa ${row.product} đã ngừng hoạt động. Hãy kích hoạt lại trước khi chọn vị trí.`;
+      }
       const total = Object.values(row.allocations).reduce(
         (sum, value) => sum + Number(value || 0),
         0,
@@ -382,6 +386,11 @@ export default function useDocumentForm({
     event.preventDefault();
     setFlowError("");
     if (!needsLocationWorkflow) {
+      const inactive = rows.find((row) => matchedProduct(row.product)?.trangThai === "Ngừng hoạt động");
+      if (inactive) {
+        setFlowError(`Hàng hóa ${inactive.product} đã ngừng hoạt động, không thể lập phiếu xuất.`);
+        return;
+      }
       save(buildRequest());
       return;
     }

@@ -22,10 +22,13 @@ public class PhieuXuatService {
     private final SoKho ledger;
     private final DongLayHangRepository picks;
     private final NhatKyThaoTacService auditLogs;
+    private final MaPhieuService maPhieuService;
+    private final NhanVienRepository staffRepository;
 
     public PhieuXuatService(PhieuXuatRepository documents, ChiTietPhieuXuatRepository details,
             HangHoaRepository products, QuyTrinhKho rules, SoKho ledger, DongLayHangRepository picks,
-            NhatKyThaoTacService auditLogs) {
+            NhatKyThaoTacService auditLogs, MaPhieuService maPhieuService,
+            NhanVienRepository staffRepository) {
         this.documents = documents;
         this.details = details;
         this.products = products;
@@ -33,9 +36,24 @@ public class PhieuXuatService {
         this.ledger = ledger;
         this.picks = picks;
         this.auditLogs = auditLogs;
+        this.maPhieuService = maPhieuService;
+        this.staffRepository = staffRepository;
     }
 
-    public List<PhieuXuat> layDanhSachPhieuXuat() { return documents.findAll(); }
+    public List<PhieuXuat> layDanhSachPhieuXuat() {
+        List<PhieuXuat> list = documents.findAll();
+        Map<Integer, NhanVien> names = new HashMap<>();
+        staffRepository.findAllById(list.stream().map(PhieuXuat::getMaNV).filter(Objects::nonNull).distinct().toList())
+                .forEach(person -> names.put(person.getMaNV(), person));
+        list.forEach(document -> {
+            NhanVien person = names.get(document.getMaNV());
+            if (person != null) {
+                document.setTenNguoiLap(person.getHoTen());
+                document.setSoNguoiLap(person.getSoHienThi());
+            }
+        });
+        return list;
+    }
 
     private PhieuXuat lock(Integer id) {
         return documents.lockById(id).orElseThrow(() -> new NoSuchElementException("Không tìm thấy phiếu."));
@@ -53,8 +71,13 @@ public class PhieuXuatService {
         issue.setNguoiNhanHang(request.nguoiNhanHang());
         issue.setDiaChiGiao(request.diaChiGiao());
         issue.setMaNV(staff);
+        staffRepository.findById(staff).ifPresent(person -> {
+            issue.setTenNguoiLap(person.getHoTen());
+            issue.setSoNguoiLap(person.getSoHienThi());
+        });
         issue.setLoai(kind);
         issue.setNgayXuat(request.ngayXuat());
+        if (id == null) issue.setMaPhieu(maPhieuService.next("PX", request.ngayXuat()));
         issue.setGhiChu(request.ghiChu());
         issue.setMaKH(BAN.equals(kind) ? request.maKH() : null);
         issue.setMaNCC(TRA_NCC.equals(kind) ? request.maNCC() : null);
@@ -84,7 +107,7 @@ public class PhieuXuatService {
         details.saveAll(requested);
         ledger.plan(issue, requested);
         auditLogs.ghiLog(
-                "PHIEU_XUAT", id == null ? "THEM_MOI" : "CAP_NHAT", "Phiếu xuất (#PX" + issue.getMaPX() + ")",
+                "PHIEU_XUAT", id == null ? "THEM_MOI" : "CAP_NHAT", "Phiếu xuất (" + issue.getMaPhieu() + ")",
                 id == null ? "Tạo phiếu xuất mới." : "Cập nhật phiếu xuất.",
                 oldData,
                 snapshot(issue, requested)
@@ -115,7 +138,7 @@ public class PhieuXuatService {
         }
         issue.setTrangThai(CHO);
         auditLogs.ghiLog(
-                "PHIEU_XUAT", "DOI_TRANG_THAI", "Phiếu xuất (#PX" + id + ")",
+                "PHIEU_XUAT", "DOI_TRANG_THAI", "Phiếu xuất (" + issue.getMaPhieu() + ")",
                 "Gửi phiếu xuất để duyệt sau khi kiểm đếm.",
                 Map.of("trangThai", oldStatus),
                 Map.of("trangThai", issue.getTrangThai())
@@ -140,7 +163,7 @@ public class PhieuXuatService {
             issue.setLucDuyet(LocalDateTime.now(MUI_GIO));
         }
         auditLogs.ghiLog(
-                "PHIEU_XUAT", "DOI_TRANG_THAI", "Phiếu xuất (#PX" + id + ")",
+                "PHIEU_XUAT", "DOI_TRANG_THAI", "Phiếu xuất (" + issue.getMaPhieu() + ")",
                 "Chuyển trạng thái phiếu xuất từ " + oldStatus + " sang " + issue.getTrangThai() + ".",
                 Map.of("trangThai", oldStatus),
                 Map.of("trangThai", issue.getTrangThai())

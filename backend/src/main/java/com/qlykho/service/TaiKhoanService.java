@@ -50,6 +50,7 @@ public class TaiKhoanService {
     private final String mailFrom;
     private final NhatKyThaoTacService auditLogs;
     private final ExcelTaiKhoan excelTaiKhoan;
+    private final SoNhanVienService soNhanVienService;
 
     public TaiKhoanService(
             TaiKhoanRepository taiKhoanRepository,
@@ -59,6 +60,7 @@ public class TaiKhoanService {
             JavaMailSender mailSender,
             NhatKyThaoTacService auditLogs,
             ExcelTaiKhoan excelTaiKhoan,
+            SoNhanVienService soNhanVienService,
             @Value("${spring.mail.username}") String mailFrom
     ) {
         this.taiKhoanRepository = taiKhoanRepository;
@@ -68,6 +70,7 @@ public class TaiKhoanService {
         this.mailSender = mailSender;
         this.auditLogs = auditLogs;
         this.excelTaiKhoan = excelTaiKhoan;
+        this.soNhanVienService = soNhanVienService;
         this.mailFrom = mailFrom;
     }
 
@@ -201,6 +204,7 @@ public class TaiKhoanService {
             return existingId;
         }
         NhanVien employee = new NhanVien();
+        employee.setSoHienThi(soNhanVienService.next());
         employee.setHoTen(fullName);
         employee.setEmail(email);
         employee.setSoDienThoai(phone);
@@ -323,6 +327,7 @@ public class TaiKhoanService {
         }
 
         nhanVien.setMaNV(null);
+        nhanVien.setSoHienThi(soNhanVienService.next());
         nhanVien = nhanVienRepository.save(nhanVien);
         TaiKhoan taiKhoan = new TaiKhoan();
         taiKhoan.setTenDangNhap(request.tenDangNhap());

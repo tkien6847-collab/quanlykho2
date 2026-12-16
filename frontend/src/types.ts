@@ -139,6 +139,9 @@ export interface Employee {
 
 // Kiểu chung cho phiếu nhập/xuất; maPN hoặc maPX được dùng tùy loại phiếu.
 export interface InventoryDocument {
+  tenNguoiLap?: string | null;
+  soNguoiLap?: number | null;
+  maPhieu?: string;
   loai?: string;
   lyDoTra?: string;
   khoDoiUng?: string;

@@ -47,21 +47,24 @@ export default function DocumentDetailDialog({ state }: { state: DocumentPageSta
             className="panel data-panel document-detail-modal"
             role="dialog"
             aria-modal="true"
-            aria-label={`${title} #${idOf(doc)}`}
+            aria-label={`${title} ${doc.maPhieu || `#${idOf(doc)}`}`}
           >
             <div className="panel-heading">
               <div>
                 <h2>
-                  {title} #{idOf(doc)}
+                  {title} {doc.maPhieu || `#${idOf(doc)}`}
                 </h2>
                 <p>
-                  {doc.trangThai} · Nhân viên #{doc.maNV} · {doc.ngayNhap || doc.ngayXuat}
+                  {doc.trangThai} · {doc.ngayNhap || doc.ngayXuat}
                 </p>
               </div>
               <button className="text-button" disabled={busy} onClick={() => setDetail(null)}>
                 Đóng
               </button>
             </div>
+            <p className="document-creator-line">
+              <strong>Người lập phiếu:</strong> {doc.tenNguoiLap || "Chưa có tên"} (NV #{doc.soNguoiLap ?? doc.maNV})
+            </p>
             {doc.ghiChu && <p>Ghi chú · {doc.ghiChu}</p>}
             {(doc.lyDoTra || doc.trangThai === "Đã hủy") && (
               <p>

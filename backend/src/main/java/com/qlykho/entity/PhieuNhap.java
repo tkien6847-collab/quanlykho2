@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -16,6 +17,23 @@ public class PhieuNhap {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "MaPN")
     private Integer maPN;
+
+    @Transient
+    private String tenNguoiLap;
+    @Transient
+    private Integer soNguoiLap;
+
+    public Integer getSoNguoiLap() { return soNguoiLap; }
+    public void setSoNguoiLap(Integer soNguoiLap) { this.soNguoiLap = soNguoiLap; }
+
+    public String getTenNguoiLap() { return tenNguoiLap; }
+    public void setTenNguoiLap(String tenNguoiLap) { this.tenNguoiLap = tenNguoiLap; }
+
+    @Column(name = "MaPhieu", length = 32, unique = true)
+    private String maPhieu;
+
+    public String getMaPhieu() { return maPhieu; }
+    public void setMaPhieu(String maPhieu) { this.maPhieu = maPhieu; }
 
     @Column(name = "NgayNhap", nullable = false)
     private LocalDate ngayNhap;

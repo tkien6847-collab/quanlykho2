@@ -213,7 +213,7 @@ export default function DocumentPage({
             <tbody>
               {visibleDocs.map((d) => (
                 <tr key={idOf(d)}>
-                  <td>#{idOf(d)}</td>
+                  <td>{d.maPhieu || `#${idOf(d)}`}</td>
                   <td>{d.ngayNhap || d.ngayXuat}</td>
                   <td>{d.loai || (inbound ? "Nhà cung cấp" : "Xuất bán")}</td>
                   <td>{partner(d)}</td>

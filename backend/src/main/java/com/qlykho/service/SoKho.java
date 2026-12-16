@@ -64,6 +64,8 @@ class SoKho {
             require(line.getMaLo() != null && line.getTinhTrang() != null,
                     "Phiếu cũ cần được trả lại để bổ sung mã lô và tình trạng hàng.");
             HangHoa product = items.get(line.getMaHH());
+            require(!"Ngừng hoạt động".equals(product.getTrangThai()),
+                    "Hàng hóa " + line.getMaHH() + " đã ngừng hoạt động, không thể nhập kho.");
             String home = product.getViTriKe();
             List<ViTriKho> ordered = locations.stream().sorted(Comparator
                     .comparing((ViTriKho s) -> !s.getMaViTriCode().equalsIgnoreCase(home)).thenComparing(ROUTE)).toList();
@@ -154,7 +156,11 @@ class SoKho {
     }
 
     void plan(PhieuXuat issue, List<ChiTietPhieuXuat> requested) {
-        lockProducts(requested.stream().map(l -> l.getId().getMaHH()).toList());
+        Map<String, HangHoa> items = lockProducts(requested.stream().map(l -> l.getId().getMaHH()).toList());
+        for (HangHoa product : items.values()) {
+            require(!"Ngừng hoạt động".equals(product.getTrangThai()),
+                    "Hàng hóa " + product.getMaHH() + " đã ngừng hoạt động, không thể xuất kho.");
+        }
         Map<String, ViTriKho> locations = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         slots.findAll().forEach(s -> locations.put(s.getMaViTriCode(), s));
         for (ChiTietPhieuXuat line : requested) {
@@ -204,6 +210,8 @@ class SoKho {
             require(pick.getCanLay().equals(pick.getThucLay()), "Số thực lấy có sai lệch. Hãy trả phiếu để kiểm đếm lại.");
             TonLo lot = stock.findById(pick.getTonLoId()).orElseThrow();
             HangHoa product = items.get(pick.getMaHH());
+            require(!"Ngừng hoạt động".equals(product.getTrangThai()),
+                    "Hàng hóa " + product.getMaHH() + " đã ngừng hoạt động, không thể xuất kho.");
             int quantity = pick.getThucLay();
             require(pick.getViTri().equals(lot.getViTri()) && eligible(lot, issue)
                             && lot.getConLai() >= quantity && product.getSoLuongTon() >= quantity,

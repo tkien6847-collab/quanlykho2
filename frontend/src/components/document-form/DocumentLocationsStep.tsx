@@ -49,7 +49,9 @@ export default function DocumentLocationsStep({ state }: { state: DocumentFormSt
                 <p className="mb-3 mt-0 text-sm font-medium text-indigo-700">
                   {options[0]
                     ? `Vị trí gợi ý: ${options[0].slot.maViTriCode}`
-                    : "Không có vị trí trống phù hợp."}
+                    : item?.trangThai === "Ngừng hoạt động"
+                      ? "Hàng hóa đã ngừng hoạt động. Hãy kích hoạt lại để chọn vị trí."
+                      : "Không có vị trí trống phù hợp."}
                 </p>
                 <div className="space-y-4">
                   {Array.from(groups.entries()).map(([rack, rackOptions]) => {
@@ -148,7 +150,9 @@ export default function DocumentLocationsStep({ state }: { state: DocumentFormSt
                   })}
                   {!groups.size && (
                     <p className="m-0 text-sm text-slate-600">
-                      Không có vị trí khả dụng cho lô này.
+                      {item?.trangThai === "Ngừng hoạt động"
+                        ? "Không thể chọn vị trí cho hàng hóa đã ngừng hoạt động."
+                        : "Không có vị trí khả dụng cho lô này."}
                     </p>
                   )}
                 </div>

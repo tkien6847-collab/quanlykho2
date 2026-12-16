@@ -228,6 +228,7 @@ export default function useInventoryPage({ role }: { role: Role }) {
 
   const matchesFilter = (product: Product, filter: InventoryFilter) => {
     if (filter === "all") return true;
+    if (filter === "in") return product.soLuongTon > 0;
     if (filter === "low") return product.soLuongTon > 0 && product.soLuongTon <= 5;
     if (filter === "expiry") return product.maHH !== undefined && expiring.has(product.maHH);
     return product.soLuongTon === 0;
@@ -246,6 +247,12 @@ export default function useInventoryPage({ role }: { role: Role }) {
 
   const filters: { id: InventoryFilter; label: string; icon: string; count: number }[] = [
     { id: "all", label: "Tất cả", icon: "", count: searchedProducts.length },
+    {
+      id: "in",
+      label: "Còn hàng",
+      icon: "",
+      count: searchedProducts.filter((product) => matchesFilter(product, "in")).length,
+    },
     {
       id: "low",
       label: "Sắp hết hàng",
