@@ -1,13 +1,12 @@
 /**
- * Popup chi tiết sản phẩm: thông tin hàng hóa, hình ảnh và mã QR đã lưu.
+ * Popup chi tiết sản phẩm: thông tin hàng hóa, hình ảnh và vị trí tồn kho.
  * Dùng state từ useInventoryPage.ts; cho phép chuyển sang form chỉnh sửa.
  */
-import { QRCodeSVG } from "qrcode.react";
 import type { InventoryPageState } from "../../hooks/useInventoryPage";
 
 // Phần giao diện được tách từ InventoryPage.tsx; dùng chung state với màn hình cha.
 export default function ProductDetailDialog({ state }: { state: InventoryPageState }) {
-  const { selectedProduct, setSelectedProduct, startEdit, productStorageLocations } = state;
+  const { selectedProduct, setSelectedProduct, startEdit, productStorageLocations, role } = state;
   return (
     <>
       {selectedProduct && (
@@ -82,24 +81,16 @@ export default function ProductDetailDialog({ state }: { state: InventoryPageSta
                 </div>
               </dl>
             </div>
-            {selectedProduct.maQR && (
-              <section className="inventory-detail-qr">
-                <h3>QR đã lưu</h3>
-                <QRCodeSVG value={selectedProduct.maQR} size={256} level="M" includeMargin />
-                <details>
-                  <summary>Xem nội dung QR</summary>
-                  <code>{selectedProduct.maQR}</code>
-                </details>
-              </section>
-            )}
             <div className="wms-actions">
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => startEdit(selectedProduct)}
-              >
-                Sửa thông tin
-              </button>
+              {role !== "employee" && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => startEdit(selectedProduct)}
+                >
+                  Sửa thông tin
+                </button>
+              )}
               <button
                 type="button"
                 className="button button-primary"

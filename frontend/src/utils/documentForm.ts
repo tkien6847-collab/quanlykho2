@@ -63,7 +63,7 @@ export function parseScannedFields(raw: string): ScannedFields {
     data = parsed as Record<string, unknown>;
   }
   const code =
-    scanValue(data, "maHH", "maHang", "productCode", "code") ||
+    scanValue(data, "maSku", "sku", "barcode", "maHH", "maHang", "productCode", "code") ||
     (Object.keys(data).length ? "" : value);
   if (!code) throw new Error("QR thiếu mã hàng (maHH).");
   const quantity = scanValue(data, "soLuongNhap", "soLuongXuat", "soLuong", "quantity", "qty");
@@ -84,6 +84,7 @@ export function parseScannedFields(raw: string): ScannedFields {
   }
   return {
     code,
+    supplierSku: scanValue(data, "maSku", "sku", "barcode"),
     customer: scanValue(data, "maKH", "khachHang", "customer"),
     quantity,
     price,

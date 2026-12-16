@@ -125,16 +125,9 @@ public class PhieuXuatService {
         requireEditable(issue, staff);
         String oldStatus = issue.getTrangThai();
         List<DongLayHang> list = ledger.pickList(id);
-        require(!list.isEmpty() && counts.chiTiet() != null && counts.chiTiet().size() == list.size(),
-                "Cần kiểm đếm đủ các dòng trong Pick List.");
-        Map<Long, Integer> actual = new HashMap<>();
-        for (KiemDemRequest.Dong row : counts.chiTiet()) {
-            require(row != null && row.id() != null && row.thucLay() != null && row.thucLay() >= 0
-                    && actual.put(row.id(), row.thucLay()) == null, "Số thực lấy hoặc dòng kiểm đếm không hợp lệ.");
-        }
+        require(!list.isEmpty(), "Phiếu chưa có danh sách lấy hàng.");
         for (DongLayHang pick : list) {
-            require(actual.containsKey(pick.getId()), "Pick List đã thay đổi. Hãy tải lại để kiểm đếm.");
-            pick.setThucLay(actual.get(pick.getId()));
+            pick.setThucLay(pick.getCanLay());
         }
         issue.setTrangThai(CHO);
         auditLogs.ghiLog(

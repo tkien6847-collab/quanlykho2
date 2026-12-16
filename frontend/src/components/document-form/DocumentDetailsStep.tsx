@@ -194,13 +194,13 @@ export default function DocumentDetailsStep({ state }: { state: DocumentFormStat
               </div>
               <div className="form-grid">
                 <label className="field">
-                  {inbound ? "Mã hàng hóa" : "Hàng hóa"}
+                  {inbound ? (supplier ? "Mã SKU nhà cung cấp" : "Mã hàng hóa") : "Hàng hóa"}
                   {inbound ? (
                     <input
                       required
                       maxLength={128}
                       autoComplete="off"
-                      placeholder="Mã hàng hóa"
+                      placeholder={supplier ? "Nhập mã SKU nhà cung cấp" : "Mã hàng hóa"}
                       value={row.product}
                       onChange={(event) => {
                         const code = event.target.value;

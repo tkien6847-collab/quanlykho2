@@ -86,7 +86,6 @@ export interface Product {
   soLuongTon: number;
   viTriKe?: string;
   hinhAnh?: string;
-  maQR?: string | null;
   trangThai: string;
   tenDM: string;
   maDM?: number;

@@ -78,6 +78,10 @@ export default function DocumentDetailDialog({ state }: { state: DocumentPageSta
               </p>
             )}
             {lineTable}
+            <p className="document-total-line">
+              <strong>Tổng tiền:</strong>{" "}
+              {new Intl.NumberFormat("vi-VN").format(doc.tongTien)} đ
+            </p>
             {approval && stockProducts && (
               <div className="wms-stock-review">
                 <h3>Tồn kho hiện tại trên hệ thống</h3>
@@ -161,7 +165,6 @@ export default function DocumentDetailDialog({ state }: { state: DocumentPageSta
                         <th>HSD</th>
                         <th>Tình trạng</th>
                         <th>Cần lấy</th>
-                        <th>Thực lấy</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -176,26 +179,6 @@ export default function DocumentDetailDialog({ state }: { state: DocumentPageSta
                           <td>{p.hanSuDung || "—"}</td>
                           <td>{p.tinhTrang}</td>
                           <td>{p.canLay}</td>
-                          <td>
-                            {canCount ? (
-                              <input
-                                aria-label={"Số thực lấy lô " + p.maLo + " ô " + p.viTri}
-                                className="wms-count"
-                                type="number"
-                                min={0}
-                                step={1}
-                                disabled={busy}
-                                value={counts[p.id] ?? ""}
-                                onChange={(e) => setCounts({ ...counts, [p.id]: e.target.value })}
-                              />
-                            ) : p.thucLay == null ? (
-                              "—"
-                            ) : p.thucLay !== p.canLay ? (
-                              p.thucLay + " (sai lệch)"
-                            ) : (
-                              p.thucLay
-                            )}
-                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -213,24 +196,15 @@ export default function DocumentDetailDialog({ state }: { state: DocumentPageSta
                   {inbound ? "Sửa phiếu nhập" : "Điều chỉnh / lập lại phiếu xuất"}
                 </button>
               )}
-              {owned && (inbound ? doc.trangThai === "Tạm" : canCount) && (
+              {owned && (inbound ? doc.trangThai === "Tạm" : canEdit && picks.length > 0) && (
                 <button
                   className="button button-primary"
-                  disabled={
-                    busy || (!inbound && picks.some((p) => !/^\d+$/.test(counts[p.id] ?? "")))
-                  }
+                  disabled={busy}
                   onClick={() =>
                     void mutate(
                       endpoint + "/" + idOf(doc) + "/gui-duyet",
                       "POST",
-                      inbound
-                        ? undefined
-                        : {
-                            chiTiet: picks.map((p) => ({
-                              id: p.id,
-                              thucLay: Number(counts[p.id]),
-                            })),
-                          },
+                      undefined,
                       "Đã gửi phiếu chờ duyệt.",
                     )
                   }

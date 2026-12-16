@@ -2,6 +2,7 @@ package com.qlykho.controller;
 
 import com.qlykho.dto.CapNhatTrangThaiRequest;
 import com.qlykho.entity.NhaCungCap;
+import com.qlykho.entity.MaHangNhaCungCap;
 import com.qlykho.dto.CapNhatMatHangNhaCungCapRequest;
 import com.qlykho.dto.CapNhatLienHeNhaCungCapRequest;
 import com.qlykho.service.NhaCungCapService;
@@ -41,6 +42,18 @@ public class NhaCungCapController {
     @GetMapping("/{maNCC}/hang-hoa")
     public List<String> layMatHang(@PathVariable Integer maNCC) {
         return nhaCungCapService.layMaHangHoa(maNCC);
+    }
+
+    @GetMapping("/{maNCC}/sku")
+    public List<MaHangNhaCungCap> laySku(@PathVariable Integer maNCC) {
+        return nhaCungCapService.laySku(maNCC);
+    }
+
+    @PutMapping("/{maNCC}/sku")
+    public ResponseEntity<MaHangNhaCungCap> luuSku(@PathVariable Integer maNCC,
+            @RequestBody java.util.Map<String, String> request) {
+        MaHangNhaCungCap saved = nhaCungCapService.luuSku(maNCC, request.get("maHH"), request.get("maSku"));
+        return saved == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(saved);
     }
 
     @PutMapping("/{maNCC}/hang-hoa")

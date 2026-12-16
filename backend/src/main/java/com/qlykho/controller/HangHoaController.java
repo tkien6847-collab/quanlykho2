@@ -53,6 +53,19 @@ public class HangHoaController {
         return ResponseEntity.status(HttpStatus.CREATED).body(hangHoaService.themHangHoa(hangHoa, null));
     }
 
+    @PostMapping(value = "/nhap-excel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<java.util.Map<String, Integer>> nhapTuExcel(@RequestPart("file") MultipartFile file) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(java.util.Map.of("soSanPham", hangHoaService.nhapTuExcel(file)));
+    }
+
+    @GetMapping(value = "/mau-excel", produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    public ResponseEntity<byte[]> mauExcel() {
+        return ResponseEntity.ok()
+                .header("Content-Disposition", "attachment; filename=mo-ta-san-pham.xlsx")
+                .body(hangHoaService.mauExcel());
+    }
+
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<HangHoa> themHangHoaVoiAnh(@RequestPart HangHoa hangHoa,
             @RequestPart(required = false) MultipartFile anh) {

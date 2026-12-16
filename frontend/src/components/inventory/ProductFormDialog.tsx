@@ -1,5 +1,5 @@
 /**
- * Popup tạo/sửa hàng hóa: thông tin cơ bản, danh mục, hình ảnh và nội dung QR.
+ * Popup tạo/sửa hàng hóa: thông tin cơ bản, danh mục và hình ảnh.
  * State, kiểm tra ảnh và handler lưu multipart nằm trong hooks/useInventoryPage.ts.
  */
 import type { InventoryPageState } from "../../hooks/useInventoryPage";
@@ -10,11 +10,6 @@ export default function ProductFormDialog({ state }: { state: InventoryPageState
     categories,
     values,
     setValues,
-    qrValue,
-    setQrValue,
-    setQrScannerOpen,
-    qrError,
-    setQrError,
     imageFile,
     setImageFile,
     removeImage,
@@ -183,51 +178,6 @@ export default function ProductFormDialog({ state }: { state: InventoryPageState
                   </button>
                 )}
               </div>
-              <div className="field form-span">
-                <label htmlFor="product-qr">Mã QR (không bắt buộc)</label>
-                <textarea
-                  id="product-qr"
-                  rows={3}
-                  maxLength={700}
-                  value={qrValue}
-                  disabled={saving}
-                  aria-invalid={Boolean(qrError)}
-                  placeholder="Quét QR hoặc dán nội dung mã vào đây"
-                  onChange={(event) => {
-                    setQrValue(event.target.value);
-                    setQrError("");
-                  }}
-                />
-                <small>
-                  {qrError || "Mã QR sẽ được lưu cùng sản phẩm và hiển thị trong popup chi tiết."}
-                </small>
-                <div className="row-actions">
-                  <button
-                    type="button"
-                    className="button button-secondary"
-                    disabled={saving}
-                    onClick={() => {
-                      setQrError("");
-                      setQrScannerOpen(true);
-                    }}
-                  >
-                    Quét QR
-                  </button>
-                  {qrValue && (
-                    <button
-                      type="button"
-                      className="text-button"
-                      disabled={saving}
-                      onClick={() => {
-                        setQrValue("");
-                        setQrError("");
-                      }}
-                    >
-                      Bỏ mã QR
-                    </button>
-                  )}
-                </div>
-              </div>
               <div className="form-span inventory-form-actions">
                 <button
                   type="button"
@@ -239,7 +189,7 @@ export default function ProductFormDialog({ state }: { state: InventoryPageState
                 </button>
                 <button
                   className="button button-primary"
-                  disabled={saving || !!imageError || !!qrError || qrValue.length > 700}
+                  disabled={saving || !!imageError}
                 >
                   {saving ? "Đang lưu..." : editingId === null ? "Thêm sản phẩm" : "Lưu thay đổi"}
                 </button>

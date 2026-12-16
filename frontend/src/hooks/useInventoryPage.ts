@@ -26,9 +26,8 @@ export default function useInventoryPage({ role }: { role: Role }) {
     viTriKe: "",
     tenDM: "",
   });
-  const [qrValue, setQrValue] = useState("");
-  const [qrScannerOpen, setQrScannerOpen] = useState(false);
-  const [qrError, setQrError] = useState("");
+  const [showImport, setShowImport] = useState(false);
+  const [excelFile, setExcelFile] = useState<File | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [removeImage, setRemoveImage] = useState(false);
   const [preview, setPreview] = useState("");
@@ -86,8 +85,6 @@ export default function useInventoryPage({ role }: { role: Role }) {
     setImageFile(null);
     setRemoveImage(false);
     setEditingId(null);
-    setQrValue("");
-    setQrError("");
     setShowForm(false);
   };
 
@@ -96,8 +93,6 @@ export default function useInventoryPage({ role }: { role: Role }) {
     setValues({ maHH: "", tenHH: "", donViTinh: "", donGia: "", viTriKe: "", tenDM: "" });
     setImageFile(null);
     setRemoveImage(false);
-    setQrValue("");
-    setQrError("");
     setEditingId(null);
     setError("");
     setNotice("");
@@ -105,7 +100,7 @@ export default function useInventoryPage({ role }: { role: Role }) {
   };
 
   const startEdit = (product: Product) => {
-    if (product.maHH === undefined) return;
+    if (role === "employee" || product.maHH === undefined) return;
     setSelectedProduct(null);
     setValues({
       maHH: product.maHH,
@@ -115,8 +110,6 @@ export default function useInventoryPage({ role }: { role: Role }) {
       viTriKe: product.viTriKe ?? "",
       tenDM: product.tenDM,
     });
-    setQrValue(product.maQR ?? "");
-    setQrError("");
     setEditingId(product.maHH);
     setImageFile(null);
     setRemoveImage(false);
@@ -127,6 +120,7 @@ export default function useInventoryPage({ role }: { role: Role }) {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (role === "employee") return;
     setSaving(true);
     setError("");
     setNotice("");
@@ -139,7 +133,6 @@ export default function useInventoryPage({ role }: { role: Role }) {
       viTriKe: values.viTriKe,
       trangThai: existing?.trangThai ?? "Hoạt động",
       tenDM: values.tenDM,
-      maQR: qrValue,
     };
 
     try {
@@ -161,8 +154,32 @@ export default function useInventoryPage({ role }: { role: Role }) {
     }
   };
 
+  const importExcel = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!excelFile || role === "employee") return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const body = new FormData();
+      body.append("file", excelFile);
+      const result = await apiRequest<{ soSanPham: number }>("/api/hang-hoa/nhap-excel", {
+        method: "POST",
+        body,
+      });
+      setShowImport(false);
+      setExcelFile(null);
+      setNotice(`Đã thêm ${result.soSanPham} sản phẩm từ Excel.`);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Không thể nhập sản phẩm từ Excel.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const toggleProductStatus = async (product: Product) => {
-    if (product.maHH === undefined) return;
+    if (role === "employee" || product.maHH === undefined) return;
     const nextStatus = product.trangThai === "Hoạt động" ? "Ngừng hoạt động" : "Hoạt động";
     if (
       !window.confirm(
@@ -304,12 +321,11 @@ export default function useInventoryPage({ role }: { role: Role }) {
     setSelectedProduct,
     values,
     setValues,
-    qrValue,
-    setQrValue,
-    qrScannerOpen,
-    setQrScannerOpen,
-    qrError,
-    setQrError,
+    showImport,
+    setShowImport,
+    excelFile,
+    setExcelFile,
+    importExcel,
     imageFile,
     setImageFile,
     removeImage,

@@ -2,7 +2,6 @@
  * Màn hình hàng hóa: tìm theo tên/mã, lọc danh mục/tình trạng tồn và mở popup xem hoặc sửa hàng.
  * API/state/ảnh/cảnh báo: hooks/useInventoryPage.ts; các popup: components/inventory/.
  */
-import QRScanner from "../components/QRScanner";
 import type { Role } from "../types";
 import EmptyState from "../components/EmptyState";
 import { EXPIRY_WARNING_DAYS } from "../utils/inventoryAlerts";
@@ -27,10 +26,11 @@ export default function InventoryPage({ role }: { role: Role }) {
     categoryFilter,
     setCategoryFilter,
     setSelectedProduct,
-    setQrValue,
-    qrScannerOpen,
-    setQrScannerOpen,
-    setQrError,
+    showImport,
+    setShowImport,
+    excelFile,
+    setExcelFile,
+    importExcel,
     loading,
     saving,
     error,
@@ -65,14 +65,14 @@ export default function InventoryPage({ role }: { role: Role }) {
           </div>
           <div className="row-actions">
             {role !== "employee" && (
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={startAdd}
-                disabled={saving}
-              >
-                + Thêm sản phẩm
-              </button>
+              <>
+                <button type="button" className="button button-secondary" onClick={() => setShowImport(true)} disabled={saving}>
+                  Nhập từ Excel
+                </button>
+                <button type="button" className="button button-secondary" onClick={startAdd} disabled={saving}>
+                  + Thêm sản phẩm
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -95,11 +95,11 @@ export default function InventoryPage({ role }: { role: Role }) {
             />
           </label>
           <label className="field">
-            <span>Tìm theo mã SKU</span>
+            <span>Tìm theo mã</span>
             <input
               type="search"
               value={skuQuery}
-              placeholder="Nhập mã SKU"
+              placeholder="Nhập mã"
               onChange={(event) => setSkuQuery(event.target.value)}
             />
           </label>
@@ -179,7 +179,7 @@ export default function InventoryPage({ role }: { role: Role }) {
                   <th>Danh mục</th>
                   <th>Vị trí</th>
                   <th>Trạng thái</th>
-                  <th>Thao tác</th>
+                  {role !== "employee" && <th>Thao tác</th>}
                 </tr>
               </thead>
               <tbody>
@@ -243,8 +243,9 @@ export default function InventoryPage({ role }: { role: Role }) {
                       </div>
                     </td>
                     <td>{product.trangThai}</td>
-                    <td>
-                      <div className="row-actions">
+                    {role !== "employee" && (
+                      <td>
+                        <div className="row-actions">
                         <button
                           type="button"
                           className="category-edit-button"
@@ -269,8 +270,9 @@ export default function InventoryPage({ role }: { role: Role }) {
                         >
                           {product.trangThai === "Hoạt động" ? "Ngừng hoạt động" : "Kích hoạt"}
                         </button>
-                      </div>
-                    </td>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                   );
                 })}
@@ -304,18 +306,29 @@ export default function InventoryPage({ role }: { role: Role }) {
       </section>
       <ProductDetailDialog state={state} />
       <ProductFormDialog state={state} />
-      {qrScannerOpen && (
-        <QRScanner
-          onDetected={(value) => {
-            if (value.length > 700) {
-              setQrError("Nội dung QR không được vượt quá 700 ký tự.");
-              return;
-            }
-            setQrValue(value);
-            setQrError("");
-          }}
-          onClose={() => setQrScannerOpen(false)}
-        />
+      {showImport && (
+        <div className="inventory-form-backdrop">
+          <section className="panel form-panel inventory-form-panel" role="dialog" aria-modal="true" aria-labelledby="inventory-import-title">
+            <div className="panel-heading">
+              <h2 id="inventory-import-title">Nhập sản phẩm từ Excel</h2>
+              <button type="button" className="text-button" disabled={saving} onClick={() => { setShowImport(false); setExcelFile(null); }}>Đóng</button>
+            </div>
+            <form onSubmit={(event) => void importExcel(event)}>
+              <p>File .xlsx gồm 5 cột theo đúng thứ tự: <strong>Mã hàng hóa, Tên hàng hóa, Đơn vị tính, Đơn giá, Danh mục</strong>.</p>
+              <p>Để trống mã hàng hóa nếu muốn hệ thống tự tạo. Tên danh mục phải có sẵn và đang hoạt động. Ảnh không bắt buộc; tồn kho ban đầu là 0.</p>
+              <p><a href="/api/hang-hoa/mau-excel" download="mau-san-pham.xlsx">Tải file Excel mẫu</a></p>
+              <label className="field">
+                <span>Chọn file Excel *</span>
+                <input type="file" accept=".xlsx" required onChange={(event) => setExcelFile(event.target.files?.[0] ?? null)} />
+              </label>
+              {error && <p className="alert alert-error" role="alert">{error}</p>}
+              <div className="inventory-form-actions">
+                <button type="button" className="button button-secondary" disabled={saving} onClick={() => { setShowImport(false); setExcelFile(null); }}>Hủy</button>
+                <button type="submit" className="button button-primary" disabled={saving || !excelFile}>{saving ? "Đang nhập..." : "Nhập sản phẩm"}</button>
+              </div>
+            </form>
+          </section>
+        </div>
       )}
     </section>
   );

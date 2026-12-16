@@ -25,6 +25,7 @@ export default function useDocumentForm({
   catalog,
   doc,
   lines,
+  initialLine,
   busy,
   save,
   close,
@@ -58,7 +59,23 @@ export default function useDocumentForm({
             (line.phanBoViTri ?? []).map((item) => [item.maViTriCode, String(item.soLuong)]),
           ),
         }))
-      : [emptyRow(inbound)],
+      : initialLine
+        ? [{
+            product: String(initialLine.id.maHH),
+            productName: catalog.products.find((item) => item.maHH === initialLine.id.maHH)?.tenHH ?? "",
+            unit: catalog.products.find((item) => item.maHH === initialLine.id.maHH)?.donViTinh ?? "",
+            categoryId: String(
+              catalog.products.find((item) => item.maHH === initialLine.id.maHH)?.maDM ?? "",
+            ),
+            qty: String(initialLine.soLuongXuat ?? initialLine.soLuongNhap ?? 1),
+            price: String(initialLine.donGiaXuat ?? initialLine.donGiaNhap ?? catalog.products.find((item) => item.maHH === initialLine.id.maHH)?.donGia ?? 0),
+            lot: initialLine.maLo ?? "",
+            manufactured: initialLine.ngaySanXuat ?? "",
+            expiry: initialLine.hanSuDung ?? "",
+            condition: "Đạt",
+            allocations: {},
+          }]
+        : [emptyRow(inbound)],
   );
   const [lotSequence, setLotSequence] = useState(
     () => Math.max(rows.length, highestLotNumber(rows)) + 1,
@@ -139,7 +156,7 @@ export default function useDocumentForm({
   }
 
   // Đối chiếu mã QR với danh mục và gom cảnh báo để người dùng xác nhận trước khi thêm dòng.
-  function handleScannedCode(raw: string) {
+  async function handleScannedCode(raw: string) {
     setFlowError("");
     let scanned: ScannedFields;
     try {
@@ -149,6 +166,34 @@ export default function useDocumentForm({
       return;
     }
 
+    if (inbound && supplier) {
+      if (!partner) {
+        setFlowError("Hãy chọn nhà cung cấp trước khi quét QR.");
+        return;
+      }
+      try {
+        const mappings = await apiRequest<{ maHH: string; maSku: string }[]>(
+          `/api/nha-cung-cap/${encodeURIComponent(partner)}/sku`,
+        );
+        const mapped = mappings.find((item) => item.maSku.toLocaleLowerCase("vi") === scanned.code.toLocaleLowerCase("vi"));
+        if (mapped) {
+          scanned = {
+            ...scanned,
+            code: mapped.maHH,
+            supplierSku: mapped.maSku,
+          };
+        } else if (!scanned.supplierSku) {
+          scanned = { ...scanned, supplierSku: scanned.code };
+        }
+      } catch (cause) {
+        setFlowError(cause instanceof Error ? cause.message : "Không tra được mã hàng nhà cung cấp.");
+        return;
+      }
+      if (!matchedProduct(scanned.code)) {
+        setFlowError(`Chưa nhận diện được mã ${scanned.code} của nhà cung cấp. Hãy đối chiếu và gắn SKU trong chi tiết nhà cung cấp.`);
+        return;
+      }
+    }
     const product = matchedProduct(scanned.code);
     if (!inbound && !product) {
       setFlowError(`Không tìm thấy hàng hóa có mã ${scanned.code} trong danh mục.`);

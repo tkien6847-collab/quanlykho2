@@ -7,6 +7,8 @@ import DocumentForm from "../components/DocumentForm";
 import useDocumentPage, { idOf, money } from "../hooks/useDocumentPage";
 import DocumentPrint from "../components/documents/DocumentPrint";
 import DocumentDetailDialog from "../components/documents/DocumentDetailDialog";
+import { useEffect, useState } from "react";
+import type { DetailLine } from "../components/DocumentForm";
 
 export default function DocumentPage({
   kind,
@@ -17,6 +19,9 @@ export default function DocumentPage({
   approval?: boolean;
   employeeId?: number;
 }) {
+  const priorityPageSize = 5;
+  const [priorityPage, setPriorityPage] = useState(1);
+  const [initialOutboundLine, setInitialOutboundLine] = useState<DetailLine | null>(null);
   const state = useDocumentPage({ kind, approval, employeeId });
   const {
     inbound,
@@ -45,6 +50,18 @@ export default function DocumentPage({
     visibleDocs,
     priorityLots,
   } = state;
+  const priorityPageCount = Math.max(1, Math.ceil(priorityLots.length / priorityPageSize));
+  const safePriorityPage = Math.min(priorityPage, priorityPageCount);
+  const priorityPageStart = (safePriorityPage - 1) * priorityPageSize;
+  const visiblePriorityLots = priorityLots.slice(
+    priorityPageStart,
+    priorityPageStart + priorityPageSize,
+  );
+
+  useEffect(() => {
+    setPriorityPage(1);
+  }, [priorityLots.length]);
+
   return (
     <section className="workspace-page">
       {(error || notice) && (
@@ -77,6 +94,7 @@ export default function DocumentPage({
                 disabled={busy}
                 onClick={() => {
                   setDetail(null);
+                  setInitialOutboundLine(null);
                   setEditing(true);
                   setError("");
                   setNotice("");
@@ -99,6 +117,7 @@ export default function DocumentPage({
               <strong>{priorityLots.length} lô khả dụng</strong>
             </div>
             {priorityLots.length ? (
+              <>
               <div className="table-wrap">
                 <table>
                   <thead>
@@ -115,9 +134,45 @@ export default function DocumentPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {priorityLots.map((lot, index) => (
-                      <tr key={lot.id}>
-                        <td>{index + 1}</td>
+                    {visiblePriorityLots.map((lot, index) => (
+                      <tr
+                        key={lot.id}
+                        className="outbound-priority-row"
+                        tabIndex={0}
+                        aria-label={`Lập phiếu xuất cho ${catalog.products.find((item) => item.maHH === lot.maHH)?.tenHH ?? lot.maHH}`}
+                        onClick={() => {
+                          setDetail(null);
+                          setInitialOutboundLine({
+                            id: { maHH: lot.maHH },
+                            maLo: lot.maLo ?? undefined,
+                            ngaySanXuat: lot.ngaySanXuat ?? undefined,
+                            hanSuDung: lot.hanSuDung ?? undefined,
+                            soLuongXuat: lot.conLai,
+                            donGiaXuat: catalog.products.find((item) => item.maHH === lot.maHH)?.donGia ?? 0,
+                          });
+                          setEditing(true);
+                          setError("");
+                          setNotice("");
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            setDetail(null);
+                            setInitialOutboundLine({
+                              id: { maHH: lot.maHH },
+                              maLo: lot.maLo ?? undefined,
+                              ngaySanXuat: lot.ngaySanXuat ?? undefined,
+                              hanSuDung: lot.hanSuDung ?? undefined,
+                              soLuongXuat: lot.conLai,
+                              donGiaXuat: catalog.products.find((item) => item.maHH === lot.maHH)?.donGia ?? 0,
+                            });
+                            setEditing(true);
+                            setError("");
+                            setNotice("");
+                          }
+                        }}
+                      >
+                        <td>{priorityPageStart + index + 1}</td>
                         <td>{lot.maHH}</td>
                         <td>
                           {catalog.products.find((item) => item.maHH === lot.maHH)?.tenHH ??
@@ -134,6 +189,30 @@ export default function DocumentPage({
                   </tbody>
                 </table>
               </div>
+              {priorityPageCount > 1 && (
+                <div className="pagination">
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={safePriorityPage === 1}
+                    onClick={() => setPriorityPage((page) => page - 1)}
+                  >
+                    Trước
+                  </button>
+                  <span>
+                    Trang {safePriorityPage}/{priorityPageCount}
+                  </span>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={safePriorityPage === priorityPageCount}
+                    onClick={() => setPriorityPage((page) => page + 1)}
+                  >
+                    Sau
+                  </button>
+                </div>
+              )}
+              </>
             ) : (
               <p className="outbound-priority-empty">
                 Hiện không có lô hàng đạt điều kiện xuất kho.
@@ -263,9 +342,13 @@ export default function DocumentPage({
               catalog={catalog}
               doc={doc}
               lines={detail?.chiTiet}
+              initialLine={initialOutboundLine ?? undefined}
               busy={busy}
               onCustomerCreated={addCustomerToCatalog}
-              close={() => setEditing(false)}
+              close={() => {
+                setInitialOutboundLine(null);
+                setEditing(false);
+              }}
               save={(body) =>
                 void mutate(
                   doc ? endpoint + "/" + idOf(doc) : endpoint,

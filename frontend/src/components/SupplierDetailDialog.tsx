@@ -3,28 +3,35 @@ import { apiRequest } from "../services/api";
 import type { Product, Supplier } from "../types";
 import { normalizeSearch } from "../utils/search";
 
+type SupplierSku = { maHH: string; maSku: string };
+
 export default function SupplierDetailDialog({ supplier, onClose, onSaved }: { supplier: Supplier; onClose: () => void; onSaved: (supplier: Supplier) => void }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [linked, setLinked] = useState<string[]>([]);
+  const [supplierSkus, setSupplierSkus] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState<string[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [skuNotice, setSkuNotice] = useState("");
   const [editingContact, setEditingContact] = useState(false);
   const [contact, setContact] = useState({ soDienThoai: supplier.soDienThoai, email: supplier.email, diaChi: supplier.diaChi });
   const [savingContact, setSavingContact] = useState(false);
+  const [editingSku, setEditingSku] = useState<{ maHH: string; tenHH: string; value: string } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     void Promise.all([
       apiRequest<Product[]>("/api/hang-hoa", { signal: controller.signal }),
       apiRequest<string[]>(`/api/nha-cung-cap/${supplier.maNCC}/hang-hoa`, { signal: controller.signal }),
-    ]).then(([items, codes]) => {
+      apiRequest<SupplierSku[]>(`/api/nha-cung-cap/${supplier.maNCC}/sku`, { signal: controller.signal }),
+    ]).then(([items, codes, skus]) => {
       if (!controller.signal.aborted) {
         setProducts(items);
         setLinked(codes);
+        setSupplierSkus(Object.fromEntries(skus.map((item) => [item.maHH, item.maSku])));
       }
     }).catch((cause: unknown) => {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Không tải được chi tiết nhà cung cấp.");
@@ -83,6 +90,31 @@ export default function SupplierDetailDialog({ supplier, onClose, onSaved }: { s
   };
 
   const linkedProducts = products.filter((product) => product.maHH && linked.includes(product.maHH));
+
+  const saveSku = async (code: string) => {
+    if (!editingSku) return;
+    setSaving(true);
+    setError("");
+    setSkuNotice("");
+    try {
+      await apiRequest(`/api/nha-cung-cap/${supplier.maNCC}/sku`, {
+        method: "PUT",
+        body: JSON.stringify({ maHH: code, maSku: editingSku.value }),
+      });
+      setSupplierSkus((current) => {
+        if (editingSku.value.trim()) return { ...current, [code]: editingSku.value.trim() };
+        const next = { ...current };
+        delete next[code];
+        return next;
+      });
+      setSkuNotice(`Đã lưu SKU nhà cung cấp cho mặt hàng ${code}.`);
+      setEditingSku(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Không lưu được SKU nhà cung cấp.");
+    } finally {
+      setSaving(false);
+    }
+  };
   const availableProducts = products.filter((product) =>
     normalizeSearch(`${product.maHH ?? ""} ${product.tenHH}`).includes(normalizeSearch(query)));
 
@@ -108,9 +140,39 @@ export default function SupplierDetailDialog({ supplier, onClose, onSaved }: { s
         </dl>}
         <div className="supplier-products-heading"><h3>Mặt hàng cung cấp</h3><button type="button" className="button button-primary" disabled={loading} onClick={openPicker}>+ Thêm mặt hàng</button></div>
         {loading ? <div className="loading-state">Đang tải mặt hàng…</div> : linkedProducts.length ? (
-          <ul className="supplier-product-list">{linkedProducts.map((product) => <li key={product.maHH}><strong>{product.tenHH}</strong><span>{product.maHH}</span></li>)}</ul>
+          <ul className="supplier-product-list">{linkedProducts.map((product) => <li key={product.maHH}>
+            <div className="supplier-product-name">
+              <strong>{product.tenHH}</strong>
+              <span>Mã kho: {product.maHH}</span>
+            </div>
+            <div className="supplier-sku-display">
+              <div>
+                <span>SKU nhà cung cấp</span>
+                <strong>{supplierSkus[product.maHH!] || "Chưa có SKU"}</strong>
+              </div>
+              <button
+                type="button"
+                className="category-edit-button supplier-sku-edit"
+                title={`Sửa SKU nhà cung cấp cho ${product.tenHH}`}
+                aria-label={`Sửa SKU nhà cung cấp cho ${product.tenHH}`}
+                disabled={saving}
+                onClick={() => {
+                  setError("");
+                  setSkuNotice("");
+                  setEditingSku({
+                    maHH: product.maHH!,
+                    tenHH: product.tenHH,
+                    value: supplierSkus[product.maHH!] ?? "",
+                  });
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.5-1 10-10a2 2 0 0 0-3-3l-10 10L4 20Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="m14.5 7.5 3 3" fill="none" stroke="currentColor" strokeWidth="1.8"/></svg>
+              </button>
+            </div>
+          </li>)}</ul>
         ) : <p className="supplier-products-empty">Chưa gắn mặt hàng nào.</p>}
         {error && !pickerOpen && !editingContact && <div className="alert alert-error" role="alert">{error}</div>}
+        {skuNotice && <div className="alert alert-success" role="status">{skuNotice}</div>}
       </section>
     </div>
     {pickerOpen && <div className="modal-backdrop supplier-picker-backdrop">
@@ -123,6 +185,49 @@ export default function SupplierDetailDialog({ supplier, onClose, onSaved }: { s
         </div>
         {error && <div className="alert alert-error" role="alert">{error}</div>}
         <div className="supplier-picker-actions"><button type="button" className="button button-secondary" disabled={saving} onClick={() => setPickerOpen(false)}>Hủy</button><button type="button" className="button button-primary" disabled={saving} onClick={() => void save()}>{saving ? "Đang lưu…" : `Lưu (${draft.length})`}</button></div>
+      </section>
+    </div>}
+    {editingSku && <div className="modal-backdrop supplier-sku-backdrop" onMouseDown={(event) => {
+      if (event.target === event.currentTarget && !saving) setEditingSku(null);
+    }}>
+      <section
+        className="details-modal supplier-sku-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="supplier-sku-title"
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && !saving) setEditingSku(null);
+        }}
+      >
+        <div className="panel-heading">
+          <div>
+            <h2 id="supplier-sku-title">Sửa SKU nhà cung cấp</h2>
+            <p>{editingSku.tenHH} · Mã kho: {editingSku.maHH}</p>
+          </div>
+          <button type="button" className="text-button" disabled={saving} onClick={() => setEditingSku(null)}>Đóng</button>
+        </div>
+        <form className="supplier-sku-form" onSubmit={(event) => {
+          event.preventDefault();
+          void saveSku(editingSku.maHH);
+        }}>
+          <label className="field">
+            <span>SKU nhà cung cấp</span>
+            <input
+              autoFocus
+              type="text"
+              required
+              maxLength={128}
+              value={editingSku.value}
+              disabled={saving}
+              onChange={(event) => setEditingSku((current) => current ? { ...current, value: event.target.value } : null)}
+            />
+          </label>
+          {error && <div className="alert alert-error" role="alert">{error}</div>}
+          <div className="supplier-picker-actions">
+            <button type="button" className="button button-secondary" disabled={saving} onClick={() => setEditingSku(null)}>Hủy</button>
+            <button type="submit" className="button button-primary" disabled={saving || !editingSku.value.trim()}>{saving ? "Đang lưu…" : "Lưu SKU"}</button>
+          </div>
+        </form>
       </section>
     </div>}
   </>;

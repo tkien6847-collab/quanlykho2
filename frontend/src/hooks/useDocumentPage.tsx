@@ -139,7 +139,10 @@ export default function useDocumentPage({
     setReason("");
     setCounts(
       Object.fromEntries(
-        (next.pickList ?? []).map((p) => [p.id, p.thucLay == null ? "" : String(p.thucLay)]),
+        (next.pickList ?? []).map((p) => [
+          p.id,
+          p.thucLay == null ? String(p.canLay) : String(p.thucLay),
+        ]),
       ),
     );
   }

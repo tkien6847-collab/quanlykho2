@@ -58,6 +58,7 @@ export type SlotOption = {
 
 export type ScannedFields = {
   code: string;
+  supplierSku: string;
   customer: string;
   quantity: string;
   price: string;
@@ -77,6 +78,7 @@ export type DocumentFormProps = {
   catalog: Catalog;
   doc?: InventoryDocument;
   lines?: DetailLine[];
+  initialLine?: DetailLine;
   busy: boolean;
   save: (body: object) => void;
   close: () => void;

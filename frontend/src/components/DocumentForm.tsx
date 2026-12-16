@@ -19,6 +19,7 @@ export default function DocumentForm({
   catalog,
   doc,
   lines,
+  initialLine,
   busy,
   save,
   close,
@@ -29,6 +30,7 @@ export default function DocumentForm({
     catalog,
     doc,
     lines,
+    initialLine,
     busy,
     save,
     close,
@@ -83,6 +85,10 @@ export default function DocumentForm({
               NSX/HSD nhận các trường ngaySanXuat/hanSuDung hoặc NSX/HSD, theo dạng YYYY-MM-DD hoặc DD/MM/YYYY.
             </p>
             <pre className="overflow-x-auto rounded bg-slate-50 p-2 text-xs">{`{"maHH":"900003","tenHH":"Dây đai PP","tenDM":"Thiết bị đóng gói","soLuongNhap":10,"donGiaNhap":125000,"ngaySanXuat":"2026-08-20","hanSuDung":"2028-08-20"}`}</pre>
+            <p className="mb-0">
+              Khi nhập từ nhà cung cấp, hãy chọn nhà cung cấp trước. QR có thể chứa maSku của họ;
+              hệ thống sẽ tra mã hàng kho đã liên kết.
+            </p>
             <p className="mb-0">
               Phiếu xuất dùng maKH, maHH, soLuongXuat và donGiaXuat. Quét nhiều QR để thêm hoặc cộng
               dồn số lượng.

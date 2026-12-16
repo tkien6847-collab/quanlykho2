@@ -7,6 +7,7 @@ import com.qlykho.entity.ViTriKho;
 import com.qlykho.repository.DanhMucRepository;
 import com.qlykho.repository.HangHoaRepository;
 import com.qlykho.repository.NhaCungCapRepository;
+import com.qlykho.repository.MaHangNhaCungCapRepository;
 import com.qlykho.repository.KeLuuTruRepository;
 import com.qlykho.repository.ViTriKhoRepository;
 import org.springframework.stereotype.Service;
@@ -40,16 +41,21 @@ public class HangHoaService {
     private final ViTriKhoRepository slots;
     private final KeLuuTruRepository racks;
     private final NhatKyThaoTacService auditLogs;
+    private final ExcelHangHoa excelHangHoa;
+    private final MaHangNhaCungCapRepository supplierSkus;
 
     public HangHoaService(HangHoaRepository hangHoaRepository, DanhMucRepository danhMucRepository,
                           NhaCungCapRepository nhaCungCapRepository,
                           TonLoRepository lots, DongNhapKhoRepository receipts, ChiTietPhieuXuatRepository issues,
                           AnhHangHoaService images, ViTriKhoRepository slots, KeLuuTruRepository racks,
-                          NhatKyThaoTacService auditLogs) {
+                          NhatKyThaoTacService auditLogs, ExcelHangHoa excelHangHoa,
+                          MaHangNhaCungCapRepository supplierSkus) {
         this.slots = slots;
         this.racks = racks;
         this.images = images;
         this.auditLogs = auditLogs;
+        this.excelHangHoa = excelHangHoa;
+        this.supplierSkus = supplierSkus;
         this.lots = lots;
         this.receipts = receipts;
         this.issues = issues;
@@ -100,7 +106,6 @@ public class HangHoaService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public HangHoa themHangHoa(HangHoa hangHoa, MultipartFile anh) {
         resolveCategory(hangHoa, null);
-        if (isBlank(hangHoa.getMaQR())) hangHoa.setMaQR(null);
         hangHoa.setSoLuongTon(0);
         hangHoa.setTrangThai("Hoạt động");
         validate(hangHoa, null);
@@ -120,6 +125,22 @@ public class HangHoaService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    public int nhapTuExcel(MultipartFile file) {
+        List<ExcelHangHoa.ExcelRow> rows = excelHangHoa.read(file);
+        for (ExcelHangHoa.ExcelRow row : rows) {
+            try {
+                themHangHoa(row.product(), null);
+                entityManager.flush();
+            } catch (RuntimeException exception) {
+                throw new IllegalArgumentException("Dòng " + row.rowNumber() + ": " + exception.getMessage(), exception);
+            }
+        }
+        return rows.size();
+    }
+
+    public byte[] mauExcel() { return excelHangHoa.template(); }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public HangHoa capNhatHangHoa(String maHH, HangHoa thongTinMoi, MultipartFile anh, boolean giuAnhHienTai) {
         HangHoa hangHoa = hangHoaRepository.lockById(maHH)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy hàng hóa."));
@@ -128,11 +149,6 @@ public class HangHoaService {
             resolveCategory(thongTinMoi, hangHoa.getMaDM());
             thongTinMoi.setMaHH(maHH);
             thongTinMoi.setSoLuongTon(hangHoa.getSoLuongTon());
-            if (thongTinMoi.getMaQR() == null) {
-                thongTinMoi.setMaQR(hangHoa.getMaQR());
-            } else if (isBlank(thongTinMoi.getMaQR())) {
-                thongTinMoi.setMaQR(null);
-            }
         }
         validate(thongTinMoi, hangHoa.getViTriKe());
         if (anh != null) {
@@ -185,6 +201,7 @@ public class HangHoaService {
         Map<String, Object> oldData = snapshot(product);
         nhaCungCapRepository.findAll().forEach(supplier ->
                 supplier.getMatHang().removeIf(item -> maHH.equals(item.getMaHH())));
+        supplierSkus.deleteAll(supplierSkus.findByMaHH(maHH));
         hangHoaRepository.deleteById(maHH);
         images.deleteAfterCommit(product.getCloudinaryPublicId());
         auditLogs.ghiLog(
@@ -205,7 +222,6 @@ public class HangHoaService {
         data.put("donGia", product.getDonGia());
         data.put("soLuongTon", product.getSoLuongTon());
         data.put("viTriKe", product.getViTriKe());
-        data.put("maQR", product.getMaQR());
         data.put("trangThai", product.getTrangThai());
         return data;
     }

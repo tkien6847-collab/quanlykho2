@@ -415,6 +415,8 @@ tbody tr:hover { background: #fcfcfe; }
 .line-row span:nth-child(2) { margin-left: auto; }
 .app-footer { display: flex; justify-content: space-between; gap: 15px; padding-top: 24px; color: #a0a5b1; font-size: 9px; }
 .preview-notice { position: fixed; right: 17px; bottom: 13px; z-index: 10; padding: 7px 10px; border: 1px solid #e8e9f0; border-radius: 20px; color: #858b99; background: rgba(255,255,255,.9); font-size: 9px; box-shadow: 0 2px 8px #2026380a; }
+.outbound-priority-row { cursor: pointer; }
+.outbound-priority-row:hover, .outbound-priority-row:focus { background: #f1f5ff; outline: none; }
 .sidebar-backdrop { display: none; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: #11182780; }
 .details-modal { width: min(760px, 100%); max-height: min(80vh, 640px); overflow: auto; padding: 20px; border: 1px solid #e9eaf1; border-radius: 12px; background: #fff; box-shadow: 0 16px 48px #11182730; }
@@ -451,11 +453,23 @@ tbody tr:hover { background: #fcfcfe; }
 .supplier-products-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .supplier-products-heading h3 { margin: 0; color: #17263b; font-size: 15px; }
 .supplier-product-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.supplier-product-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid #e7edf4; border-radius: 8px; font-size: 12px; }
+.supplier-product-list li { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid #e7edf4; border-radius: 8px; font-size: 12px; }
+.supplier-product-list li .field { flex: 1 1 190px; margin: 0; }
+.supplier-product-name { display: grid; gap: 4px; min-width: 180px; }
+.supplier-product-name strong { color: #24364c; }
+.supplier-sku-display { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 260px; padding: 8px 8px 8px 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
+.supplier-sku-display div { display: grid; gap: 3px; min-width: 0; }
+.supplier-sku-display div span { color: #768398; font-size: 11px; }
+.supplier-sku-display div strong { min-width: 0; color: #24364c; font-size: 13px; overflow-wrap: anywhere; }
+.supplier-sku-edit { flex: 0 0 30px; }
 .supplier-product-list span, .supplier-products-empty { color: #768398; }
 .supplier-products-empty { margin: 12px 0; font-size: 12px; }
 .supplier-picker-backdrop { z-index: 1200; }
 .supplier-picker-dialog { width: min(540px, 100%); max-height: calc(100dvh - 48px); overflow-y: auto; }
+.supplier-sku-backdrop { z-index: 1300; }
+.supplier-sku-dialog { width: min(460px, 100%); }
+.supplier-sku-dialog .panel-heading p { margin: 5px 0 0; color: #768398; font-size: 12px; }
+.supplier-sku-form { display: grid; gap: 12px; }
 .supplier-product-search { width: 100%; height: 38px; padding: 0 10px; border: 1px solid #dce4ed; border-radius: 7px; font-size: 12px; }
 .supplier-picker-list { display: grid; gap: 5px; max-height: min(50vh, 400px); margin: 12px 0; overflow-y: auto; }
 .supplier-picker-option { display: flex; align-items: center; gap: 10px; padding: 9px; border: 1px solid #edf0f5; border-radius: 7px; cursor: pointer; }
@@ -463,7 +477,11 @@ tbody tr:hover { background: #fcfcfe; }
 .supplier-picker-option span { display: grid; gap: 3px; font-size: 12px; }
 .supplier-picker-option small { color: #768398; }
 .supplier-picker-actions { display: flex; justify-content: flex-end; gap: 8px; }
-@media (max-width: 550px) { .supplier-detail-fields { grid-template-columns: 1fr; } .supplier-products-heading { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 550px) {
+  .supplier-detail-fields { grid-template-columns: 1fr; }
+  .supplier-products-heading { align-items: flex-start; flex-direction: column; }
+  .supplier-product-name, .supplier-sku-display { width: 100%; min-width: 0; }
+}
 
 @media (max-width: 1100px) {
   .sidebar { width: 220px; }

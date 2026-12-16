@@ -9,6 +9,7 @@ export default function ScannedProductDialog({ state }: { state: DocumentFormSta
   const {
     inbound,
     date,
+    supplier,
     pendingScan,
     scanDateError,
     setPendingScan,
@@ -38,8 +39,14 @@ export default function ScannedProductDialog({ state }: { state: DocumentFormSta
               const scannedProduct = matchedProduct(pendingScan.scanned.code);
               return (
                 <div className="document-scan-summary">
+                      {inbound && supplier && pendingScan.scanned.supplierSku && (
+                        <div>
+                          <span>Mã SKU nhà cung cấp</span>
+                          <strong>{pendingScan.scanned.supplierSku}</strong>
+                        </div>
+                      )}
                   <div>
-                    <span>Mã hàng</span>
+                        <span>{inbound && supplier ? "Mã kho đã ánh xạ" : "Mã hàng"}</span>
                     <strong>{pendingScan.scanned.code}</strong>
                   </div>
                   <div>

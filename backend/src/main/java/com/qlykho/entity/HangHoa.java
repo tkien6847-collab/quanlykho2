@@ -33,9 +33,6 @@ public class HangHoa {
     @Column(name = "HinhAnh", length = 255)
     private String hinhAnh;
 
-    @Column(name = "MaQR", columnDefinition = "text")
-    private String maQR;
-
     @JsonIgnore
     @Column(name = "CloudinaryPublicId")
     private String cloudinaryPublicId;
@@ -66,8 +63,6 @@ public class HangHoa {
     public void setViTriKe(String viTriKe) { this.viTriKe = viTriKe; }
     public String getHinhAnh() { return hinhAnh; }
     public void setHinhAnh(String hinhAnh) { this.hinhAnh = hinhAnh; }
-    public String getMaQR() { return maQR; }
-    public void setMaQR(String maQR) { this.maQR = maQR; }
     public String getCloudinaryPublicId() { return cloudinaryPublicId; }
     public void setCloudinaryPublicId(String cloudinaryPublicId) { this.cloudinaryPublicId = cloudinaryPublicId; }
     public String getTrangThai() { return trangThai; }

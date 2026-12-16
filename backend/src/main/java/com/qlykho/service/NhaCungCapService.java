@@ -4,6 +4,8 @@ import com.qlykho.entity.NhaCungCap;
 import com.qlykho.repository.NhaCungCapRepository;
 import com.qlykho.repository.HangHoaRepository;
 import com.qlykho.entity.HangHoa;
+import com.qlykho.entity.MaHangNhaCungCap;
+import com.qlykho.repository.MaHangNhaCungCapRepository;
 import com.qlykho.dto.CapNhatLienHeNhaCungCapRequest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -20,10 +22,13 @@ import java.time.format.DateTimeFormatter;
 public class NhaCungCapService {
     private final NhaCungCapRepository nhaCungCapRepository;
     private final HangHoaRepository hangHoaRepository;
+    private final MaHangNhaCungCapRepository skuRepository;
 
-    public NhaCungCapService(NhaCungCapRepository nhaCungCapRepository, HangHoaRepository hangHoaRepository) {
+    public NhaCungCapService(NhaCungCapRepository nhaCungCapRepository, HangHoaRepository hangHoaRepository,
+            MaHangNhaCungCapRepository skuRepository) {
         this.nhaCungCapRepository = nhaCungCapRepository;
         this.hangHoaRepository = hangHoaRepository;
+        this.skuRepository = skuRepository;
     }
 
     public List<NhaCungCap> layDanhSachNhaCungCap() {
@@ -50,7 +55,41 @@ public class NhaCungCapService {
         if (products.size() != codes.size()) throw new IllegalArgumentException("Có mặt hàng không tồn tại.");
         supplier.getMatHang().clear();
         supplier.getMatHang().addAll(products);
+        skuRepository.deleteAll(skuRepository.findByMaNCC(maNCC).stream()
+                .filter(mapping -> !codes.contains(mapping.getMaHH())).toList());
         return supplier.getMatHang().stream().map(HangHoa::getMaHH).sorted().toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<MaHangNhaCungCap> laySku(Integer maNCC) {
+        if (!nhaCungCapRepository.existsById(maNCC)) throw new NoSuchElementException("Không tìm thấy nhà cung cấp.");
+        return skuRepository.findByMaNCC(maNCC);
+    }
+
+    @Transactional
+    public MaHangNhaCungCap luuSku(Integer maNCC, String maHH, String rawSku) {
+        NhaCungCap supplier = nhaCungCapRepository.findById(maNCC)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy nhà cung cấp."));
+        if (maHH == null || supplier.getMatHang().stream().noneMatch(item -> maHH.equals(item.getMaHH()))) {
+            throw new IllegalArgumentException("Mặt hàng chưa được gắn với nhà cung cấp.");
+        }
+        String id = maNCC + "|" + maHH;
+        String sku = rawSku == null ? "" : rawSku.strip();
+        if (sku.length() > 128) throw new IllegalArgumentException("SKU nhà cung cấp tối đa 128 ký tự.");
+        if (sku.isEmpty()) {
+            skuRepository.findById(id).ifPresent(skuRepository::delete);
+            return null;
+        }
+        if (skuRepository.findByMaNCCAndMaSkuIgnoreCase(maNCC, sku)
+                .filter(existing -> !maHH.equals(existing.getMaHH())).isPresent()) {
+            throw new IllegalArgumentException("SKU này đã gắn với mặt hàng khác của nhà cung cấp.");
+        }
+        MaHangNhaCungCap mapping = skuRepository.findById(id).orElseGet(MaHangNhaCungCap::new);
+        mapping.setId(id);
+        mapping.setMaNCC(maNCC);
+        mapping.setMaHH(maHH);
+        mapping.setMaSku(sku);
+        return skuRepository.saveAndFlush(mapping);
     }
 
     @Transactional
@@ -117,6 +156,7 @@ public class NhaCungCapService {
         if (!nhaCungCapRepository.existsById(maNCC)) {
             throw new NoSuchElementException("Không tìm thấy nhà cung cấp.");
         }
+        skuRepository.deleteAll(skuRepository.findByMaNCC(maNCC));
         nhaCungCapRepository.deleteById(maNCC);
     }
 

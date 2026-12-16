@@ -51,7 +51,9 @@ public class PhieuXuatController {
     }
 
     @PostMapping("/{id}/gui-duyet")
-    public PhieuXuat guiDuyet(@PathVariable Integer id, @RequestBody KiemDemRequest counts, Authentication auth) {
+    public PhieuXuat guiDuyet(@PathVariable Integer id,
+                              @RequestBody(required = false) KiemDemRequest counts,
+                              Authentication auth) {
         return phieuXuatService.guiDuyet(id, counts, identity.layDanhTinh(auth.getName()).maNV());
     }
 
