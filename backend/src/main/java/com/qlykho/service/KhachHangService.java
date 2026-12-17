@@ -26,7 +26,7 @@ public class KhachHangService {
 
     public List<KhachHangLuaChon> layLuaChonKhachHang() {
         return khachHangRepository.findAllByTrangThaiOrderByHoTenAscMaKHAsc(KhachHang.HOAT_DONG).stream()
-                .map(customer -> new KhachHangLuaChon(customer.getMaKH(), customer.getHoTen()))
+                .map(customer -> new KhachHangLuaChon(customer.getMaKH(), customer.getHoTen(), customer.getSoDienThoai()))
                 .toList();
     }
     

@@ -5,8 +5,9 @@
 import type { DocumentFormState } from "../../hooks/useDocumentForm";
 
 // Phần giao diện được tách từ DocumentForm.tsx; dùng chung state với màn hình cha.
-export default function DocumentReviewStep({ state }: { state: DocumentFormState }) {
-  const { kind, date, note, rows, step, supplier, matchedProduct, partnerName } = state;
+export default function DocumentReviewStep({ state, creatorName }: { state: DocumentFormState; creatorName?: string }) {
+  const { kind, date, note, rows, step, supplier, matchedProduct, partnerName, warehouse } = state;
+  const total = rows.reduce((sum, row) => sum + Number(row.qty || 0) * Number(row.price || 0), 0);
   return (
     <>
       {step === "review" && (
@@ -14,16 +15,22 @@ export default function DocumentReviewStep({ state }: { state: DocumentFormState
           <h3 className="m-0 text-base font-semibold">Xem lại phiếu nhập</h3>
           <div className="grid gap-2 rounded-lg bg-slate-50 p-4 text-sm sm:grid-cols-2">
             <p className="m-0">
-              <strong>Nghiệp vụ:</strong> {kind === "Nhà cung cấp" ? "Nhập hàng" : "Trả hàng"}
+              <strong>Nghiệp vụ:</strong> {kind === "Nhà cung cấp" ? "Nhập hàng" : kind === "Chuyển kho" ? "Nhận từ kho nội bộ" : "Trả hàng"}
             </p>
             <p className="m-0">
-              <strong>{supplier ? "Nhà cung cấp" : "Khách hàng"}:</strong> {partnerName || "—"}
+              <strong>{kind === "Chuyển kho" ? "Địa chỉ kho nội bộ" : supplier ? "Nhà cung cấp" : "Khách hàng"}:</strong> {kind === "Chuyển kho" ? warehouse || "—" : partnerName || "—"}
             </p>
             <p className="m-0">
               <strong>Ngày:</strong> {date}
             </p>
             <p className="m-0">
               <strong>Ghi chú:</strong> {note || "—"}
+            </p>
+            <p className="m-0">
+              <strong>Người gửi:</strong> {creatorName || "Đang tải..."}
+            </p>
+            <p className="m-0">
+              <strong>Tổng tiền:</strong> {total.toLocaleString("vi-VN")} đ
             </p>
           </div>
           {rows.map((row, index) => {
@@ -45,6 +52,9 @@ export default function DocumentReviewStep({ state }: { state: DocumentFormState
                       {code}: {quantity} sản phẩm
                     </li>
                   ))}
+                  {Number(row.qty) > locations.reduce((sum, [, quantity]) => sum + Number(quantity), 0) && (
+                    <li>Chưa có vị trí: {Number(row.qty) - locations.reduce((sum, [, quantity]) => sum + Number(quantity), 0)} sản phẩm</li>
+                  )}
                 </ul>
               </section>
             );

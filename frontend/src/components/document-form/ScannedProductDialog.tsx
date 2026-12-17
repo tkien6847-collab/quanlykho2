@@ -3,6 +3,7 @@
  * Nút xác nhận gọi confirmScannedCode() trong useDocumentForm.ts để điền hoặc cộng dồn dòng hàng.
  */
 import type { DocumentFormState } from "../../hooks/useDocumentForm";
+import { createPortal } from "react-dom";
 
 // Phần giao diện được tách từ DocumentForm.tsx; dùng chung state với màn hình cha.
 export default function ScannedProductDialog({ state }: { state: DocumentFormState }) {
@@ -19,7 +20,7 @@ export default function ScannedProductDialog({ state }: { state: DocumentFormSta
   } = state;
   return (
     <>
-      {pendingScan && (
+      {pendingScan && createPortal(
         <div className="document-scan-confirm-backdrop">
           <section
             className="panel document-scan-confirm"
@@ -39,14 +40,14 @@ export default function ScannedProductDialog({ state }: { state: DocumentFormSta
               const scannedProduct = matchedProduct(pendingScan.scanned.code);
               return (
                 <div className="document-scan-summary">
-                      {inbound && supplier && pendingScan.scanned.supplierSku && (
+                      {pendingScan.scanned.supplierSku && (
                         <div>
-                          <span>Mã SKU nhà cung cấp</span>
+                          <span>Mã SKU trên QR</span>
                           <strong>{pendingScan.scanned.supplierSku}</strong>
                         </div>
                       )}
                   <div>
-                        <span>{inbound && supplier ? "Mã kho đã ánh xạ" : "Mã hàng"}</span>
+                        <span>{pendingScan.scanned.supplierSku ? "Mã kho đã ánh xạ" : "Mã hàng"}</span>
                     <strong>{pendingScan.scanned.code}</strong>
                   </div>
                   <div>
@@ -66,8 +67,8 @@ export default function ScannedProductDialog({ state }: { state: DocumentFormSta
                     </strong>
                   </div>
                   <div>
-                    <span>Số lượng</span>
-                    <strong>{pendingScan.scanned.quantity || "1"}</strong>
+                    <span>Số lượng từ QR</span>
+                    <strong>{pendingScan.scanned.quantity || "_"}</strong>
                   </div>
                   <div>
                     <span>Đơn giá</span>
@@ -82,7 +83,7 @@ export default function ScannedProductDialog({ state }: { state: DocumentFormSta
                       <span>Ngày sản xuất (NSX)</span>
                       <input type="date" value={pendingScan.scanned.manufactured} max={date}
                         onChange={(event) => setPendingScan((current) => current && ({ ...current, scanned: { ...current.scanned, manufactured: event.target.value } }))} />
-                      {!pendingScan.scanned.manufactured && <small>QR chưa có NSX, bạn có thể nhập bổ sung.</small>}
+                      {supplier && <small>Không bắt buộc. Nhập nếu sản phẩm có NSX.</small>}
                     </label>
                   )}
                   {inbound && (
@@ -90,7 +91,7 @@ export default function ScannedProductDialog({ state }: { state: DocumentFormSta
                       <span>Hạn sử dụng (HSD)</span>
                       <input type="date" value={pendingScan.scanned.expiry} min={pendingScan.scanned.manufactured || undefined}
                         onChange={(event) => setPendingScan((current) => current && ({ ...current, scanned: { ...current.scanned, expiry: event.target.value } }))} />
-                      {!pendingScan.scanned.expiry && <small>QR chưa có HSD, bạn có thể nhập bổ sung.</small>}
+                      {supplier && <small>Không bắt buộc. Nhập nếu sản phẩm có HSD.</small>}
                     </label>
                   )}
                   {!inbound && pendingScan.scanned.customer && (
@@ -121,7 +122,8 @@ export default function ScannedProductDialog({ state }: { state: DocumentFormSta
               </button>
             </div>
           </section>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

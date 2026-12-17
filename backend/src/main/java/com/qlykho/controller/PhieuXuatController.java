@@ -3,7 +3,6 @@ package com.qlykho.controller;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PutMapping;
 import com.qlykho.service.DangNhapService;
-import com.qlykho.dto.KiemDemRequest;
 import com.qlykho.dto.CapNhatTrangThaiRequest;
 import com.qlykho.dto.TaoPhieuXuatRequest;
 import com.qlykho.entity.PhieuXuat;
@@ -51,10 +50,8 @@ public class PhieuXuatController {
     }
 
     @PostMapping("/{id}/gui-duyet")
-    public PhieuXuat guiDuyet(@PathVariable Integer id,
-                              @RequestBody(required = false) KiemDemRequest counts,
-                              Authentication auth) {
-        return phieuXuatService.guiDuyet(id, counts, identity.layDanhTinh(auth.getName()).maNV());
+    public PhieuXuat guiDuyet(@PathVariable Integer id, Authentication auth) {
+        return phieuXuatService.guiDuyet(id, identity.layDanhTinh(auth.getName()).maNV());
     }
 
     @PatchMapping("/{maPX}/trang-thai")

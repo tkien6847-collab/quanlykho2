@@ -21,7 +21,6 @@ export type PickRow = {
   tang: number;
   viTriO: number;
   canLay: number;
-  thucLay: number | null;
 };
 
 export type Detail = {
@@ -68,7 +67,6 @@ export default function useDocumentPage({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [counts, setCounts] = useState<Record<number, string>>({});
   const [reason, setReason] = useState("");
   const [reviewFilter, setReviewFilter] = useState<"pending" | "approved" | "cancelled">("pending");
   const [employeeFilter, setEmployeeFilter] = useState<
@@ -76,7 +74,7 @@ export default function useDocumentPage({
   >("all");
   const [stockProducts, setStockProducts] = useState<Product[] | null>(null);
   const [stockLots, setStockLots] = useState<StockLot[]>([]);
-  const [printMode, setPrintMode] = useState<"phiếu" | "tem" | null>(null);
+  const [printMode, setPrintMode] = useState<"tem" | null>(null);
 
   const doc = detail?.phieuNhap ?? detail?.phieuXuat;
 
@@ -84,8 +82,6 @@ export default function useDocumentPage({
   const owned = doc && employeeId === doc.maNV && !approval;
 
   const canEdit = owned && ["Tạm", "Đang lấy hàng", "Trả lại"].includes(doc.trangThai);
-
-  const canCount = canEdit && !inbound && !!detail?.pickList?.length;
 
   const actionable = approval && doc?.trangThai === "Chờ duyệt";
 
@@ -137,14 +133,6 @@ export default function useDocumentPage({
     setStockProducts(currentProducts);
     setEditing(false);
     setReason("");
-    setCounts(
-      Object.fromEntries(
-        (next.pickList ?? []).map((p) => [
-          p.id,
-          p.thucLay == null ? String(p.canLay) : String(p.thucLay),
-        ]),
-      ),
-    );
   }
 
   async function run(task: () => Promise<void>) {
@@ -285,8 +273,6 @@ export default function useDocumentPage({
     setError,
     notice,
     setNotice,
-    counts,
-    setCounts,
     reason,
     setReason,
     reviewFilter,
@@ -299,7 +285,6 @@ export default function useDocumentPage({
     doc,
     owned,
     canEdit,
-    canCount,
     actionable,
     reload,
     addCustomerToCatalog,

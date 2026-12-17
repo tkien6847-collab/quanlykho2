@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { apiRequest } from "../services/api";
-import type { ActivityStatus, Category } from "../types";
+import type { ActivityStatus, Category, Product } from "../types";
 import { normalizeSearch } from "../utils/search";
 
 const endpoint = "/api/danh-muc";
@@ -22,6 +22,10 @@ export default function CategoryPage() {
   const [statusError, setStatusError] = useState("");
   const [updatingCategory, setUpdatingCategory] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
+  const [detailCategory, setDetailCategory] = useState<Category | null>(null);
+  const [categoryProducts, setCategoryProducts] = useState<Product[]>([]);
+  const [productsLoading, setProductsLoading] = useState(false);
+  const [productsError, setProductsError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,6 +43,25 @@ export default function CategoryPage() {
       });
     return () => controller.abort();
   }, []);
+
+
+  useEffect(() => {
+    if (!detailCategory) return;
+    const controller = new AbortController();
+    setProductsLoading(true);
+    setProductsError("");
+    void apiRequest<Product[]>("/api/hang-hoa", { signal: controller.signal })
+      .then((products) => {
+        if (!controller.signal.aborted) setCategoryProducts(products.filter((product) => product.maDM === detailCategory.maDM));
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setProductsError(cause instanceof Error ? cause.message : "Không tải được mặt hàng.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setProductsLoading(false);
+      });
+    return () => controller.abort();
+  }, [detailCategory]);
 
   const activeCount = categories.filter((category) => category.trangThai !== "Ngừng hoạt động").length;
   const matching = categories.filter((category) =>
@@ -166,29 +189,37 @@ export default function CategoryPage() {
           <>
             <div className="table-wrap">
               <table className="category-table">
-                <thead><tr><th scope="col">STT</th><th scope="col">Tên danh mục</th><th scope="col">Mặt hàng</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+                <thead><tr><th scope="col">STT</th><th scope="col">Tên danh mục</th><th scope="col">Mô tả</th><th scope="col">Mặt hàng</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
                 <tbody>
                   {visibleCategories.map((category, index) => {
                     const active = category.trangThai !== "Ngừng hoạt động";
                     const action = active ? "Ngừng hoạt động" : "Kích hoạt";
                     return (
-                      <tr key={category.maDM}>
+                      <tr key={category.maDM} className="category-clickable-row" tabIndex={0}
+                        onClick={() => setDetailCategory(category)}
+                        onKeyDown={(event) => {
+                          if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                            event.preventDefault();
+                            setDetailCategory(category);
+                          }
+                        }}>
                         <td>{start + index + 1}</td>
-                        <th scope="row">{category.tenDM}</th>
-                        <td>{category.soMatHang?.toLocaleString("vi-VN") ?? "—"}</td>
+                        <th scope="row"><button type="button" className="category-detail-trigger" onClick={() => setDetailCategory(category)} aria-label={`Xem mặt hàng thuộc danh mục ${category.tenDM}`}>{category.tenDM}</button></th>
+                        <td className="category-description-cell">{category.moTa || ""}</td>
+                        <td><button type="button" className="category-count-trigger" onClick={() => setDetailCategory(category)} aria-label={`Xem ${category.soMatHang ?? 0} mặt hàng thuộc danh mục ${category.tenDM}`}>{category.soMatHang?.toLocaleString("vi-VN") ?? "0"}</button></td>
                         <td><span className={active ? "status-active" : "status-inactive"}>● {category.trangThai}</span></td>
                         <td>
                           <div className="category-actions">
-                            <button type="button" className="category-edit-button" title={`Sửa ${category.tenDM}`} aria-label={`Sửa danh mục ${category.tenDM}`} onClick={() => openEdit(category)}>
+                            <button type="button" className="category-edit-button" title={`Sửa ${category.tenDM}`} aria-label={`Sửa danh mục ${category.tenDM}`} onClick={(event) => { event.stopPropagation(); openEdit(category); }}>
                               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.5-1 10-10a2 2 0 0 0-3-3l-10 10L4 20Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="m14.5 7.5 3 3" fill="none" stroke="currentColor" strokeWidth="1.8"/></svg>
                             </button>
-                            <button type="button" className="button button-secondary category-status-button" disabled={updatingCategory !== null} onClick={() => void changeStatus(category)}>{action}</button>
+                            <button type="button" className="button button-secondary category-status-button" disabled={updatingCategory !== null} onClick={(event) => { event.stopPropagation(); void changeStatus(category); }}>{action}</button>
                           </div>
                         </td>
                       </tr>
                     );
                   })}
-                  {visibleCategories.length === 0 && <tr><td colSpan={5} className="category-empty">Không tìm thấy danh mục phù hợp.</td></tr>}
+                  {visibleCategories.length === 0 && <tr><td colSpan={6} className="category-empty">Không tìm thấy danh mục phù hợp.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -202,6 +233,18 @@ export default function CategoryPage() {
           </>
         )}
       </section>
+
+      {detailCategory && <div className="modal-backdrop category-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDetailCategory(null); }}>
+        <section className="panel category-modal category-detail-modal" role="dialog" aria-modal="true" aria-labelledby="category-detail-title">
+          <div className="category-modal-header"><div><h2 id="category-detail-title">{detailCategory.tenDM}</h2><p>Các mặt hàng thuộc danh mục</p></div><button type="button" aria-label="Đóng" onClick={() => setDetailCategory(null)}>×</button></div>
+          {detailCategory.moTa && <p className="category-detail-description">{detailCategory.moTa}</p>}
+          {productsLoading ? <p role="status">Đang tải mặt hàng…</p> : productsError ? <div className="alert alert-error" role="alert">{productsError}</div> : categoryProducts.length ? (
+            <div className="table-wrap"><table className="category-products-table"><thead><tr><th>Mã hàng</th><th>Tên hàng hóa</th><th>Đơn vị</th><th>Tồn kho</th><th>Trạng thái</th></tr></thead><tbody>
+              {categoryProducts.map((product) => <tr key={product.maHH}><td>{product.maHH}</td><td>{product.tenHH}</td><td>{product.donViTinh}</td><td>{product.soLuongTon}</td><td>{product.trangThai}</td></tr>)}
+            </tbody></table></div>
+          ) : <p className="category-detail-empty">Danh mục này chưa có mặt hàng.</p>}
+        </section>
+      </div>}
 
       {dialogOpen && <div className="modal-backdrop category-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog(); }}>
         <section className="panel category-modal" role="dialog" aria-modal="true" aria-labelledby="category-dialog-title">

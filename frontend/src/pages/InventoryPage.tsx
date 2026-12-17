@@ -239,7 +239,7 @@ export default function InventoryPage({ role }: { role: Role }) {
                       <div className="inventory-location-list">
                         {locations.slice(0, 2).map((code) => <span key={code}>{code}</span>)}
                         {locations.length > 2 && <span>...</span>}
-                        {locations.length === 0 && "—"}
+                        {locations.length === 0 && "Chưa có"}
                       </div>
                     </td>
                     <td>{product.trangThai}</td>

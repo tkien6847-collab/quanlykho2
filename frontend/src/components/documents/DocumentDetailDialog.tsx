@@ -1,5 +1,5 @@
 /**
- * Popup chi tiết phiếu: dòng hàng, tồn kho khi duyệt, vị trí cất/lấy và số lượng thực lấy.
+ * Popup chi tiết phiếu: dòng hàng, tồn kho khi duyệt và vị trí cất/lấy.
  * Hiển thị nút sửa/gửi duyệt/duyệt/hủy/in theo state và handler từ useDocumentPage.tsx.
  */
 import type { DocumentPageState } from "../../hooks/useDocumentPage";
@@ -17,8 +17,6 @@ export default function DocumentDetailDialog({ state }: { state: DocumentPageSta
     editing,
     setEditing,
     busy,
-    counts,
-    setCounts,
     reason,
     setReason,
     stockProducts,
@@ -26,7 +24,6 @@ export default function DocumentDetailDialog({ state }: { state: DocumentPageSta
     doc,
     owned,
     canEdit,
-    canCount,
     actionable,
     mutate,
     product,
@@ -142,7 +139,7 @@ export default function DocumentDetailDialog({ state }: { state: DocumentPageSta
                           <td>{product(l.maHH)}</td>
                           <td>{l.maLo}</td>
                           <td>{l.tinhTrang}</td>
-                          <td>{l.viTriNhap}</td>
+                          <td>{l.viTriNhap || "Chưa có"}</td>
                           <td>{l.soLuongNhap}</td>
                         </tr>
                       ))}
@@ -254,9 +251,6 @@ export default function DocumentDetailDialog({ state }: { state: DocumentPageSta
               )}
               {!inbound && doc.trangThai === "Đã duyệt" && (
                 <>
-                  <button className="button button-secondary" onClick={() => setPrintMode("phiếu")}>
-                    In phiếu xuất
-                  </button>
                   {doc.nguoiNhanHang && doc.diaChiGiao && (
                     <button className="button button-secondary" onClick={() => setPrintMode("tem")}>
                       In tem vận chuyển

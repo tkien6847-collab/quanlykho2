@@ -26,7 +26,6 @@ export default function Dashboard({
   });
   const [summaryReady, setSummaryReady] = useState(false);
   useEffect(() => {
-    if (role !== "admin" && role !== "manager") return;
     let active = true;
     const loadDailySummary = async () => {
       const [reportResult, productsResult, lotsResult] = await Promise.allSettled([
@@ -150,8 +149,7 @@ export default function Dashboard({
 
   return (
     <section className="workspace-page">
-      {(role === "admin" || role === "manager") && (
-        <section className="daily-overview">
+      <section className="daily-overview">
           <div className="section-title">
             <h2>Tổng quan theo ngày</h2>
           </div>
@@ -198,8 +196,7 @@ export default function Dashboard({
             Cảnh báo tồn kho: mặt hàng còn tối đa 5 sản phẩm hoặc có lô còn hàng hết hạn trong{" "}
             {EXPIRY_WARNING_DAYS} ngày tới, bao gồm lô đã hết hạn.
           </p>
-        </section>
-      )}
+      </section>
       <section className="feature-section">
         <div className="section-title">
           <div>

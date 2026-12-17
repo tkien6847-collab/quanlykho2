@@ -47,9 +47,6 @@ public class DongLayHang {
     @Column
     private Integer canLay;
 
-    @Column
-    private Integer thucLay;
-
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Integer getMaPX() { return maPX; }
@@ -78,6 +75,4 @@ public class DongLayHang {
     public void setViTriO(Integer viTriO) { this.viTriO = viTriO; }
     public Integer getCanLay() { return canLay; }
     public void setCanLay(Integer canLay) { this.canLay = canLay; }
-    public Integer getThucLay() { return thucLay; }
-    public void setThucLay(Integer thucLay) { this.thucLay = thucLay; }
 }

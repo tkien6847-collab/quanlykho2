@@ -144,7 +144,7 @@ export default function useDocumentForm({
           diaChi: newCustomer.diaChi.trim(),
         }),
       });
-      onCustomerCreated({ maKH: customer.maKH, hoTen: customer.hoTen });
+      onCustomerCreated({ maKH: customer.maKH, hoTen: customer.hoTen, soDienThoai: customer.soDienThoai });
       setPartner(String(customer.maKH));
       setNewCustomer(emptyNewCustomer);
       setCustomerCreateOpen(false);
@@ -160,43 +160,59 @@ export default function useDocumentForm({
     setFlowError("");
     let scanned: ScannedFields;
     try {
-      scanned = parseScannedFields(raw);
+      scanned = parseScannedFields(raw, inbound);
     } catch (cause) {
       setFlowError(cause instanceof Error ? cause.message : "Không đọc được nội dung mã.");
       return;
     }
 
-    if (inbound && supplier) {
-      if (!partner) {
-        setFlowError("Hãy chọn nhà cung cấp trước khi quét QR.");
-        return;
-      }
+    if ((inbound && supplier) || scanned.supplierSku || !matchedProduct(scanned.code)) {
       try {
-        const mappings = await apiRequest<{ maHH: string; maSku: string }[]>(
-          `/api/nha-cung-cap/${encodeURIComponent(partner)}/sku`,
+        const supplierSku = (scanned.supplierSku || scanned.code).trim();
+        const mappings = await apiRequest<{ maNCC: number; maHH: string; maSku: string }[]>(
+          `/api/nha-cung-cap/sku/lookup?maSku=${encodeURIComponent(supplierSku)}`,
         );
-        const mapped = mappings.find((item) => item.maSku.toLocaleLowerCase("vi") === scanned.code.toLocaleLowerCase("vi"));
+        const availableMappings = inbound ? mappings.filter((item) =>
+          catalog.suppliers.some((entry) => entry.maNCC === item.maNCC && entry.trangThai === "Hoạt động"),
+        ) : mappings;
+        const candidates = inbound && supplier && partner
+          ? availableMappings.filter((item) => String(item.maNCC) === partner)
+          : availableMappings;
+        const productCodes = [...new Set(candidates.map((item) => item.maHH))];
+        if (productCodes.length > 1 || (inbound && supplier && candidates.length > 1)) {
+          setFlowError(inbound && supplier
+            ? "SKU này có ở nhiều nhà cung cấp. Hãy chọn nhà cung cấp rồi quét lại."
+            : "SKU này ánh xạ tới nhiều hàng hóa. Hãy báo quản lý kiểm tra mã SKU.");
+          return;
+        }
+        const mapped = candidates[0];
         if (mapped) {
+          if (inbound && supplier) setPartner(String(mapped.maNCC));
           scanned = {
             ...scanned,
             code: mapped.maHH,
             supplierSku: mapped.maSku,
+            price: "",
+            unit: "",
+            productName: "",
+            category: "",
           };
-        } else if (!scanned.supplierSku) {
-          scanned = { ...scanned, supplierSku: scanned.code };
+        } else if ((inbound && supplier) || !matchedProduct(scanned.code)) {
+          setFlowError(inbound ? "báo cho quản lý về mặt hàng mới" : `Không tìm thấy hàng hóa cho mã ${supplierSku}.`);
+          return;
         }
       } catch (cause) {
         setFlowError(cause instanceof Error ? cause.message : "Không tra được mã hàng nhà cung cấp.");
         return;
       }
       if (!matchedProduct(scanned.code)) {
-        setFlowError(`Chưa nhận diện được mã ${scanned.code} của nhà cung cấp. Hãy đối chiếu và gắn SKU trong chi tiết nhà cung cấp.`);
+        setFlowError(inbound ? "báo cho quản lý về mặt hàng mới" : `Không tìm thấy hàng hóa có mã ${scanned.code} trong danh mục.`);
         return;
       }
     }
     const product = matchedProduct(scanned.code);
-    if (!inbound && !product) {
-      setFlowError(`Không tìm thấy hàng hóa có mã ${scanned.code} trong danh mục.`);
+    if (!product) {
+      setFlowError(inbound ? "báo cho quản lý về mặt hàng mới" : `Không tìm thấy hàng hóa có mã ${scanned.code} trong danh mục.`);
       return;
     }
 
@@ -218,9 +234,6 @@ export default function useDocumentForm({
       product.donViTinh.toLocaleLowerCase("vi") !== scanned.unit.toLocaleLowerCase("vi")
     ) {
       warnings.push(`Đơn vị tính của mã hàng là "${product.donViTinh}", khác với mã quét.`);
-    }
-    if (inbound && !product && scanned.category && !scannedCategory(scanned.category)) {
-      warnings.push(`Không tìm thấy danh mục "${scanned.category}"; vui lòng chọn lại.`);
     }
 
     setPendingScan({ scanned, warnings });
@@ -265,10 +278,11 @@ export default function useDocumentForm({
     // Ưu tiên tên, đơn vị và danh mục của hàng đã có trên hệ thống; hàng mới lấy từ QR.
     const scannedRow: Row = {
       product: scanned.code,
+      supplierSku: inbound ? scanned.supplierSku : undefined,
       productName: product?.tenHH ?? scanned.productName,
       unit: product?.donViTinh ?? scanned.unit,
       categoryId: String(product?.maDM ?? scannedCategory(scanned.category)?.maDM ?? ""),
-      qty: scanned.quantity || "1",
+      qty: scanned.quantity || (inbound ? "" : "1"),
       price: scanned.price || String(product?.donGia ?? 0),
       lot: inbound
         ? emptyRowIndex >= 0 && rows[emptyRowIndex].lot
@@ -283,7 +297,7 @@ export default function useDocumentForm({
     // Nhập kho chỉ cộng dồn khi cùng mã hàng, NSX và HSD; đổi số lượng thì phải phân bổ lại.
     const aggregateIndex = rows.findIndex(
       (row) =>
-        row.product.trim() === scannedRow.product &&
+        !!scannedRow.qty && !!row.qty && row.product.trim() === scannedRow.product &&
         (!inbound ||
           (row.manufactured === scannedRow.manufactured && row.expiry === scannedRow.expiry)),
     );
@@ -411,8 +425,8 @@ export default function useDocumentForm({
         (sum, value) => sum + Number(value || 0),
         0,
       );
-      if (total !== Number(row.qty)) {
-        return `Chọn vị trí cho đủ ${row.qty} sản phẩm ở dòng ${index + 1} (đã phân bổ ${total}).`;
+      if (total > Number(row.qty)) {
+        return `Số lượng phân bổ ở dòng ${index + 1} vượt quá ${row.qty} sản phẩm.`;
       }
       for (const [code, amount] of Object.entries(row.allocations)) {
         const quantity = Number(amount || 0);
@@ -446,10 +460,6 @@ export default function useDocumentForm({
           apiRequest<StorageSlot[]>("/api/vi-tri-kho"),
           apiRequest<StockLot[]>("/api/vi-tri-kho/ton-lo"),
         ]);
-        if (locationData.length === 0) {
-          setFlowError("Chưa có vị trí kho. Hãy tạo dãy kệ trước khi lập phiếu nhập.");
-          return;
-        }
         setSlots(locationData);
         setStockLots(lotData);
         setStep("locations");

@@ -165,8 +165,8 @@ export interface StockLot {
   id: number;
   maHH: string;
   maLo: string;
-  viTri: string;
-  viTriNhap: string;
+  viTri: string | null;
+  viTriNhap: string | null;
   soLuongNhap: number;
   conLai: number;
   tinhTrang: string;

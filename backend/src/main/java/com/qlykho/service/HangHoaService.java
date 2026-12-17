@@ -255,9 +255,6 @@ public class HangHoaService {
     }
 
     private void validate(HangHoa hangHoa, String currentLocation) {
-        if (hangHoa != null && hangHoa.getMaQR() != null && hangHoa.getMaQR().length() > 700) {
-            throw new IllegalArgumentException("Nội dung QR không được vượt quá 700 ký tự.");
-        }
         if (hangHoa == null
                 || isBlank(hangHoa.getTenHH())
                 || isBlank(hangHoa.getDonViTinh())

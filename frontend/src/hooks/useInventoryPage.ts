@@ -234,7 +234,10 @@ export default function useInventoryPage({ role }: { role: Role }) {
     const activeLots = product.maHH
       ? lots.filter((lot) => lot.maHH === product.maHH && lot.conLai > 0)
       : [];
-    activeLots.forEach((lot) => addLocation(lot.viTri));
+    activeLots.forEach((lot) => {
+      if (lot.viTri) addLocation(lot.viTri);
+      else locationCodes.add("Chưa có");
+    });
     const trackedQuantity = activeLots.reduce((total, lot) => total + lot.conLai, 0);
     if (product.soLuongTon > trackedQuantity) addLocation(product.viTriKe);
     return [...locationCodes]

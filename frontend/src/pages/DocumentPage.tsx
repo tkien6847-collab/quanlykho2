@@ -9,6 +9,8 @@ import DocumentPrint from "../components/documents/DocumentPrint";
 import DocumentDetailDialog from "../components/documents/DocumentDetailDialog";
 import { useEffect, useState } from "react";
 import type { DetailLine } from "../components/DocumentForm";
+import { apiRequest } from "../services/api";
+import type { InventoryDocument, PersonalProfile } from "../types";
 
 export default function DocumentPage({
   kind,
@@ -22,6 +24,7 @@ export default function DocumentPage({
   const priorityPageSize = 5;
   const [priorityPage, setPriorityPage] = useState(1);
   const [initialOutboundLine, setInitialOutboundLine] = useState<DetailLine | null>(null);
+  const [creatorName, setCreatorName] = useState("");
   const state = useDocumentPage({ kind, approval, employeeId });
   const {
     inbound,
@@ -62,9 +65,18 @@ export default function DocumentPage({
     setPriorityPage(1);
   }, [priorityLots.length]);
 
+  useEffect(() => {
+    if (!editing || !inbound || doc?.tenNguoiLap) return;
+    const controller = new AbortController();
+    void apiRequest<PersonalProfile>("/api/auth/me/profile", { signal: controller.signal })
+      .then((profile) => setCreatorName(profile.hoTen))
+      .catch(() => { /* The receipt can still be submitted if the profile is unavailable. */ });
+    return () => controller.abort();
+  }, [editing, inbound, doc?.tenNguoiLap]);
+
   return (
     <section className="workspace-page">
-      {(error || notice) && (
+      {(!editing && error || notice) && (
         <div
           className={`alert ${error ? "alert-error" : "alert-success"}`}
           role={error ? "alert" : "status"}
@@ -182,7 +194,7 @@ export default function DocumentPage({
                         <td>{lot.ngaySanXuat || "—"}</td>
                         <td>{lot.hanSuDung || "Không hạn dùng"}</td>
                         <td>{lot.ngayNhap || "—"}</td>
-                        <td>{lot.viTri || "—"}</td>
+                        <td>{lot.viTri || "Chưa có"}</td>
                         <td>{lot.conLai}</td>
                       </tr>
                     ))}
@@ -344,19 +356,36 @@ export default function DocumentPage({
               lines={detail?.chiTiet}
               initialLine={initialOutboundLine ?? undefined}
               busy={busy}
+              error={error}
+              creatorName={doc?.tenNguoiLap || creatorName}
               onCustomerCreated={addCustomerToCatalog}
               close={() => {
                 setInitialOutboundLine(null);
                 setEditing(false);
+                setError("");
               }}
-              save={(body) =>
+              save={(body) => {
+                if (inbound && !doc) {
+                  void run(async () => {
+                    const saved = await apiRequest<InventoryDocument>("/api/phieu-nhap/tao-va-gui-duyet", {
+                      method: "POST",
+                      body: JSON.stringify(body),
+                    });
+                    setEditing(false);
+                    setDetail(null);
+                    if (employeeId !== undefined) setEmployeeFilter("pending");
+                    setNotice(`Đã gửi phiếu nhập ${saved.maPhieu || ""} để quản lý duyệt.`);
+                    await reload();
+                  });
+                  return;
+                }
                 void mutate(
                   doc ? endpoint + "/" + idOf(doc) : endpoint,
                   doc ? "PUT" : "POST",
                   body,
                   inbound ? "Đã lập phiếu nhập." : "Đã lập phiếu xuất.",
-                )
-              }
+                );
+              }}
             />
           </div>
         </div>

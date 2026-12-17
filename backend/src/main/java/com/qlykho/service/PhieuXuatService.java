@@ -120,19 +120,16 @@ public class PhieuXuatService {
                 "Chỉ người lập được điều chỉnh phiếu đang lấy hàng hoặc bị trả lại.");
     }
 
-    public PhieuXuat guiDuyet(Integer id, KiemDemRequest counts, Integer staff) {
+    public PhieuXuat guiDuyet(Integer id, Integer staff) {
         PhieuXuat issue = lock(id);
         requireEditable(issue, staff);
         String oldStatus = issue.getTrangThai();
         List<DongLayHang> list = ledger.pickList(id);
         require(!list.isEmpty(), "Phiếu chưa có danh sách lấy hàng.");
-        for (DongLayHang pick : list) {
-            pick.setThucLay(pick.getCanLay());
-        }
         issue.setTrangThai(CHO);
         auditLogs.ghiLog(
                 "PHIEU_XUAT", "DOI_TRANG_THAI", "Phiếu xuất (" + issue.getMaPhieu() + ")",
-                "Gửi phiếu xuất để duyệt sau khi kiểm đếm.",
+                "Gửi phiếu xuất để duyệt theo số lượng cần lấy.",
                 Map.of("trangThai", oldStatus),
                 Map.of("trangThai", issue.getTrangThai())
         );

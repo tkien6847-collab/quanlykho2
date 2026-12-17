@@ -11,7 +11,7 @@ import type {
 export type Catalog = {
   products: Product[];
   suppliers: Supplier[];
-  customers: Pick<Customer, "maKH" | "hoTen">[];
+  customers: Pick<Customer, "maKH" | "hoTen" | "soDienThoai">[];
   categories: CategoryOption[];
 };
 
@@ -31,6 +31,7 @@ export type DetailLine = {
 // Input giữ giá trị dạng chuỗi để hỗ trợ ô trống; buildRequest chuyển sang số khi gửi API.
 export type Row = {
   product: string;
+  supplierSku?: string;
   productName: string;
   unit: string;
   categoryId: string;
@@ -80,7 +81,9 @@ export type DocumentFormProps = {
   lines?: DetailLine[];
   initialLine?: DetailLine;
   busy: boolean;
+  error?: string;
+  creatorName?: string;
   save: (body: object) => void;
   close: () => void;
-  onCustomerCreated: (customer: Pick<Customer, "maKH" | "hoTen">) => void;
+  onCustomerCreated: (customer: Pick<Customer, "maKH" | "hoTen" | "soDienThoai">) => void;
 };

@@ -21,6 +21,8 @@ export default function DocumentForm({
   lines,
   initialLine,
   busy,
+  error,
+  creatorName,
   save,
   close,
   onCustomerCreated,
@@ -56,16 +58,6 @@ export default function DocumentForm({
             {doc ? "Điều chỉnh phiếu" : inbound ? "Lập phiếu nhập" : "Yêu cầu xuất hàng"}
           </h2>
           <div className="flex flex-wrap items-center gap-2">
-            {step === "details" && (
-              <button
-                type="button"
-                className="button button-secondary"
-                disabled={busy || loadingLocations}
-                onClick={() => setScannerOpen(true)}
-              >
-                Quét QR
-              </button>
-            )}
             <button
               type="button"
               className="text-button"
@@ -76,22 +68,23 @@ export default function DocumentForm({
             </button>
           </div>
         </div>
+        {!!(error || flowError) && (
+          <p className="alert alert-error document-form-error" role="alert">{error || flowError}</p>
+        )}
         {step === "details" && (
           <details className="mb-4 text-xs text-slate-500">
             <summary className="cursor-pointer">Định dạng QR hỗ trợ</summary>
             <p>
-              Mỗi QR nên chứa một mặt hàng ở dạng JSON. Danh mục có thể lấy từ mã hàng đã có hoặc
-              trường tenDM trong QR; mã lô tự tăng khi thêm dòng.
-              NSX/HSD nhận các trường ngaySanXuat/hanSuDung hoặc NSX/HSD, theo dạng YYYY-MM-DD hoặc DD/MM/YYYY.
+              QR nhà cung cấp cần mã SKU và có thể có số lượng trong JSON. Nếu QR thiếu số lượng,
+              hãy nhập số lượng trên dòng hàng. Có thể nhập NSX và HSD bằng tay nếu sản phẩm có các ngày này.
             </p>
-            <pre className="overflow-x-auto rounded bg-slate-50 p-2 text-xs">{`{"maHH":"900003","tenHH":"Dây đai PP","tenDM":"Thiết bị đóng gói","soLuongNhap":10,"donGiaNhap":125000,"ngaySanXuat":"2026-08-20","hanSuDung":"2028-08-20"}`}</pre>
+            <pre className="overflow-x-auto rounded bg-slate-50 p-2 text-xs">{`{"maSku":"SKU-001"}`}</pre>
             <p className="mb-0">
-              Khi nhập từ nhà cung cấp, hãy chọn nhà cung cấp trước. QR có thể chứa maSku của họ;
-              hệ thống sẽ tra mã hàng kho đã liên kết.
+              Khi nhập hàng, quét mã SKU để hệ thống tự tìm nhà cung cấp và mã hàng kho đã liên kết.
             </p>
             <p className="mb-0">
-              Phiếu xuất dùng maKH, maHH, soLuongXuat và donGiaXuat. Quét nhiều QR để thêm hoặc cộng
-              dồn số lượng.
+              Phiếu xuất nhận mã hàng kho hoặc SKU đã ánh xạ, cùng các trường maKH, soLuongXuat và donGiaXuat nếu có.
+              Quét nhiều QR để thêm hoặc cộng dồn số lượng.
             </p>
           </details>
         )}
@@ -116,13 +109,8 @@ export default function DocumentForm({
 
           <DocumentLocationsStep state={state} />
 
-          <DocumentReviewStep state={state} />
+          <DocumentReviewStep state={state} creatorName={creatorName} />
 
-          {!!flowError && (
-            <p className="alert alert-error mt-4" role="alert">
-              {flowError}
-            </p>
-          )}
           {needsLocationWorkflow && step !== "details" && (
             <div className="wms-actions mt-5">
               <button
@@ -141,7 +129,7 @@ export default function DocumentForm({
                 </button>
               ) : (
                 <button type="submit" className="button button-primary">
-                  Tạo phiếu nhập
+                  {doc ? "Lưu thay đổi" : "Gửi duyệt"}
                 </button>
               )}
             </div>

@@ -44,6 +44,12 @@ public class PhieuNhapController {
         return ResponseEntity.status(HttpStatus.CREATED).body(phieuNhapService.luu(null, request, identity.layDanhTinh(auth.getName()).maNV()));
     }
 
+    @PostMapping("/tao-va-gui-duyet")
+    public ResponseEntity<PhieuNhap> taoVaGuiDuyet(@RequestBody TaoPhieuNhapRequest request, Authentication auth) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                phieuNhapService.taoVaGuiDuyet(request, identity.layDanhTinh(auth.getName()).maNV()));
+    }
+
     @PutMapping("/{id}")
     public PhieuNhap sua(@PathVariable Integer id, @RequestBody TaoPhieuNhapRequest request, Authentication auth) {
         return phieuNhapService.luu(id, request, identity.layDanhTinh(auth.getName()).maNV());

@@ -16,8 +16,8 @@ export default function DocumentLocationsStep({ state }: { state: DocumentFormSt
           <div>
             <h3 className="m-0 text-base font-semibold">Chọn vị trí nhập kho</h3>
             <p className="mt-1 text-sm text-slate-600">
-              Có thể chia số lượng của một dòng hàng sang nhiều ô. Vị trí đang có cùng hàng hóa được
-              ưu tiên hiển thị trước.
+              Có thể chia số lượng của một dòng hàng sang nhiều ô. Phần chưa chọn ô sẽ ghi là Chưa có vị trí.
+              Vị trí đang có cùng hàng hóa được ưu tiên hiển thị trước.
             </p>
           </div>
           {rows.map((row, rowIndex) => {
@@ -43,7 +43,7 @@ export default function DocumentLocationsStep({ state }: { state: DocumentFormSt
                   <span
                     className={`text-sm ${allocated === Number(row.qty) ? "text-emerald-700" : "text-amber-700"}`}
                   >
-                    Đã phân bổ {allocated}/{row.qty}
+                    Đã phân bổ {allocated}/{row.qty} · Chưa có vị trí {Math.max(0, Number(row.qty) - allocated)}
                   </span>
                 </div>
                 <p className="mb-3 mt-0 text-sm font-medium text-indigo-700">

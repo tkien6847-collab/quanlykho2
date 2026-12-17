@@ -2,7 +2,7 @@ import type { Row, NewCustomer, ScannedFields } from "../components/document-for
 
 export const emptyNewCustomer: NewCustomer = { hoTen: "", soDienThoai: "", email: "", diaChi: "" };
 
-export const inboundKinds = ["Nhà cung cấp", "Khách trả"];
+export const inboundKinds = ["Nhà cung cấp", "Khách trả", "Chuyển kho"];
 
 export const outboundKinds = ["Xuất bán", "Trả nhà cung cấp", "Chuyển kho", "Xuất hủy"];
 
@@ -46,7 +46,7 @@ function scanDate(value: string, label: string): string {
 }
 
 // Nhận mã hàng thuần hoặc JSON với các tên trường tương đương; kiểm tra dữ liệu trước khi điền.
-export function parseScannedFields(raw: string): ScannedFields {
+export function parseScannedFields(raw: string, ignoreDates = false): ScannedFields {
   const value = raw.trim();
   if (!value) throw new Error("Mã quét đang trống.");
   let data: Record<string, unknown> = {};
@@ -65,14 +65,14 @@ export function parseScannedFields(raw: string): ScannedFields {
   const code =
     scanValue(data, "maSku", "sku", "barcode", "maHH", "maHang", "productCode", "code") ||
     (Object.keys(data).length ? "" : value);
-  if (!code) throw new Error("QR thiếu mã hàng (maHH).");
+  if (!code) throw new Error("QR thiếu mã SKU hoặc mã hàng.");
   const quantity = scanValue(data, "soLuongNhap", "soLuongXuat", "soLuong", "quantity", "qty");
   const price = scanValue(data, "donGiaNhap", "donGiaXuat", "donGia", "unitPrice", "price");
-  const manufactured = scanDate(
+  const manufactured = ignoreDates ? "" : scanDate(
     scanValue(data, "ngaySanXuat", "ngaySX", "nsx", "NSX", "manufacturingDate", "productionDate"),
     "Ngày sản xuất",
   );
-  const expiry = scanDate(
+  const expiry = ignoreDates ? "" : scanDate(
     scanValue(data, "hanSuDung", "hsd", "HSD", "expiry", "expiryDate", "expirationDate"),
     "Hạn sử dụng",
   );

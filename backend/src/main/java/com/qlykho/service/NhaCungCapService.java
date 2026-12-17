@@ -66,6 +66,12 @@ public class NhaCungCapService {
         return skuRepository.findByMaNCC(maNCC);
     }
 
+    @Transactional(readOnly = true)
+    public List<MaHangNhaCungCap> timSku(String maSku) {
+        if (maSku == null || maSku.isBlank()) return List.of();
+        return skuRepository.findByMaSkuIgnoreCase(maSku.strip());
+    }
+
     @Transactional
     public MaHangNhaCungCap luuSku(Integer maNCC, String maHH, String rawSku) {
         NhaCungCap supplier = nhaCungCapRepository.findById(maNCC)

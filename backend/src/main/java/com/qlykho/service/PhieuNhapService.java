@@ -194,8 +194,8 @@ public class PhieuNhapService {
             requireCategoryAllowed(slot, product.getMaDM());
             allocatedQuantity += allocation.soLuong();
         }
-        require(allocatedQuantity == line.soLuongNhap(),
-                "Tổng số lượng phân bổ vị trí phải bằng số lượng nhập của mặt hàng.");
+        require(allocatedQuantity <= line.soLuongNhap(),
+                "Tổng số lượng phân bổ vị trí không được vượt số lượng nhập của mặt hàng.");
     }
 
     private void requireCategoryAllowed(ViTriKho slot, Integer categoryId) {
@@ -203,6 +203,11 @@ public class PhieuNhapService {
                 .map(KeLuuTru::getDanhMucChoPhep).orElse(Set.of());
         require(allowed.isEmpty() || allowed.contains(categoryId),
                 "Kệ " + slot.getMaKe() + " không nhận danh mục của mặt hàng.");
+    }
+
+    public PhieuNhap taoVaGuiDuyet(TaoPhieuNhapRequest request, Integer staff) {
+        PhieuNhap receipt = luu(null, request, staff);
+        return guiDuyet(receipt.getMaPN(), staff);
     }
 
     public PhieuNhap guiDuyet(Integer id, Integer staff) {

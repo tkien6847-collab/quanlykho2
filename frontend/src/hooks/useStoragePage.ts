@@ -57,14 +57,18 @@ export default function useStoragePage({ canManage }: { canManage: boolean }) {
           (lot) => lot.maHH === product.maHH && lot.viTri && lot.conLai > 0,
         );
         for (const lot of productLots) {
+          if (!lot.viTri) continue;
+          const lotLocation = lot.viTri;
           const location =
             slotData.find(
               (slot) =>
-                slot.maViTriCode.toLocaleUpperCase("vi") === lot.viTri.toLocaleUpperCase("vi"),
-            )?.maViTriCode ?? lot.viTri;
+                slot.maViTriCode.toLocaleUpperCase("vi") === lotLocation.toLocaleUpperCase("vi"),
+            )?.maViTriCode ?? lotLocation;
           balances.set(location, (balances.get(location) ?? 0) + lot.conLai);
         }
-        const trackedQuantity = productLots.reduce((total, lot) => total + lot.conLai, 0);
+        const trackedQuantity = lots
+          .filter((lot) => lot.maHH === product.maHH && lot.conLai > 0)
+          .reduce((total, lot) => total + lot.conLai, 0);
         if (product.viTriKe && product.soLuongTon > trackedQuantity) {
           const location =
             slotData.find(
