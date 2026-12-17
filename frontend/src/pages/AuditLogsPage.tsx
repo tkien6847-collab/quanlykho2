@@ -20,13 +20,16 @@ const actions = [
   ["CAP_NHAT", "Cập nhật"],
   ["XOA", "Xóa"],
   ["DOI_TRANG_THAI", "Đổi trạng thái"],
+  ["CAP_NHAT_TRANG_THAI", "Đổi trạng thái"],
+  ["NGUNG_HOAT_DONG", "Ngừng hoạt động"],
+  ["KICH_HOAT", "Kích hoạt"],
   ["DOI_VAI_TRO", "Đổi vai trò"],
 ] as const;
 const moduleActions: Record<(typeof modules)[number][0], readonly (typeof actions)[number][0][]> = {
-  TAI_KHOAN: ["THEM_MOI", "DOI_VAI_TRO", "DOI_TRANG_THAI", "XOA"],
-  HANG_HOA: ["THEM_MOI", "CAP_NHAT", "XOA"],
-  PHIEU_NHAP: ["THEM_MOI", "CAP_NHAT", "DOI_TRANG_THAI"],
-  PHIEU_XUAT: ["THEM_MOI", "CAP_NHAT", "DOI_TRANG_THAI"],
+  TAI_KHOAN: ["THEM_MOI", "DOI_VAI_TRO", "NGUNG_HOAT_DONG", "KICH_HOAT"],
+  HANG_HOA: ["THEM_MOI", "CAP_NHAT", "NGUNG_HOAT_DONG", "KICH_HOAT"],
+  PHIEU_NHAP: ["THEM_MOI", "DOI_TRANG_THAI"],
+  PHIEU_XUAT: ["THEM_MOI", "DOI_TRANG_THAI"],
 };
 
 function localDate(date: Date) {
@@ -61,14 +64,24 @@ function moduleLabel(value: string) {
   return modules.find(([code]) => code === value)?.[1] ?? value;
 }
 
-function actionLabel(value: string) {
+function actionLabel(value: string, module?: string, newData?: string | null) {
+  if ((module === "TAI_KHOAN" && value === "DOI_TRANG_THAI") ||
+      value === "CAP_NHAT_TRANG_THAI") {
+    const status = snapshotFields(newData ?? null).trangThai;
+    if (status === "Ngừng hoạt động") return "Ngừng hoạt động";
+    if (status === "Hoạt động") return "Kích hoạt";
+    return "Đổi trạng thái";
+  }
   return actions.find(([code]) => code === value)?.[1] ?? value;
 }
 
-function actionTone(value: string) {
+function actionTone(value: string, module: string, newData: string | null) {
   if (value === "THEM_MOI") return "audit-action-created";
   if (value === "CAP_NHAT") return "audit-action-updated";
-  if (value === "XOA" || value === "DOI_TRANG_THAI") return "audit-action-danger";
+  if (((module === "TAI_KHOAN" && value === "DOI_TRANG_THAI") ||
+      value === "CAP_NHAT_TRANG_THAI") &&
+      snapshotFields(newData).trangThai === "Hoạt động") return "audit-action-enabled";
+  if (value === "XOA" || value === "DOI_TRANG_THAI" || value === "CAP_NHAT_TRANG_THAI") return "audit-action-danger";
   return "audit-action-neutral";
 }
 
@@ -96,6 +109,7 @@ export default function AuditLogsPage() {
   const [keyword, setKeyword] = useState("");
   const [moduleFilter, setModuleFilter] = useState("");
   const [actionFilter, setActionFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [period, setPeriod] = useState<PeriodFilter>("all");
   const [page, setPage] = useState(0);
@@ -111,6 +125,7 @@ export default function AuditLogsPage() {
       if (keyword.trim()) params.set("keyword", keyword.trim());
       if (moduleFilter) params.set("phanHe", moduleFilter);
       if (actionFilter) params.set("hanhDong", actionFilter);
+      if (statusFilter) params.set("trangThai", statusFilter);
       if (roleFilter) params.set("vaiTro", roleFilter);
       Object.entries(periodDates(period)).forEach(([key, value]) => params.set(key, value));
 
@@ -135,7 +150,7 @@ export default function AuditLogsPage() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [actionFilter, keyword, moduleFilter, page, period, roleFilter]);
+  }, [actionFilter, keyword, moduleFilter, page, period, roleFilter, statusFilter]);
 
   // Phân trang nhật ký do backend xử lý và bắt đầu từ 0; đổi bộ lọc thì quay lại trang đầu.
   const changeFilter = (update: () => void) => {
@@ -179,7 +194,9 @@ export default function AuditLogsPage() {
             value={
               moduleFilter
                 ? actionFilter
-                  ? `action:${moduleFilter}:${actionFilter}`
+                  ? `action:${moduleFilter}:${statusFilter
+                    ? statusFilter === "Ngừng hoạt động" ? "NGUNG_HOAT_DONG" : "KICH_HOAT"
+                    : actionFilter}`
                   : `module:${moduleFilter}`
                 : ""
             }
@@ -187,7 +204,12 @@ export default function AuditLogsPage() {
               changeFilter(() => {
                 const [, moduleCode = "", actionCode = ""] = event.target.value.split(":");
                 setModuleFilter(moduleCode);
-                setActionFilter(actionCode);
+                const status = actionCode === "NGUNG_HOAT_DONG" ? "Ngừng hoạt động"
+                  : actionCode === "KICH_HOAT" ? "Hoạt động" : "";
+                setStatusFilter(status);
+                setActionFilter(status
+                  ? moduleCode === "TAI_KHOAN" ? "DOI_TRANG_THAI" : "CAP_NHAT_TRANG_THAI"
+                  : actionCode);
               })
             }
           >
@@ -199,7 +221,7 @@ export default function AuditLogsPage() {
                   <option
                     key={action}
                     value={`action:${code}:${action}`}
-                  >{`\u00a0\u00a0\u00a0${actionLabel(action)}`}</option>
+                  >{`\u00a0\u00a0\u00a0${actionLabel(action, code)}`}</option>
                 ))}
               </Fragment>
             ))}
@@ -254,8 +276,8 @@ export default function AuditLogsPage() {
                         <td>
                           <div className="audit-tags">
                             <span className="audit-module-badge">{moduleLabel(log.phanHe)}</span>
-                            <span className={`audit-action-badge ${actionTone(log.hanhDong)}`}>
-                              {actionLabel(log.hanhDong)}
+                            <span className={`audit-action-badge ${actionTone(log.hanhDong, log.phanHe, log.duLieuMoi)}`}>
+                              {actionLabel(log.hanhDong, log.phanHe, log.duLieuMoi)}
                             </span>
                           </div>
                         </td>
@@ -360,7 +382,7 @@ export default function AuditLogsPage() {
               </div>
               <div>
                 <dt>Hành động</dt>
-                <dd>{actionLabel(selectedLog.hanhDong)}</dd>
+                <dd>{actionLabel(selectedLog.hanhDong, selectedLog.phanHe, selectedLog.duLieuMoi)}</dd>
               </div>
               <div>
                 <dt>Chi tiết</dt>

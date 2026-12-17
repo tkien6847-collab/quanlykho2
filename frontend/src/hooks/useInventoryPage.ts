@@ -3,6 +3,7 @@ import { apiRequest } from "../services/api";
 import { normalizeSearch } from "../utils/search";
 import type { CategoryOption, StockLot, Product, Role, StorageSlot } from "../types";
 import { inventoryAlertSets, type InventoryFilter } from "../utils/inventoryAlerts";
+import { parseScannedFields } from "../utils/documentForm";
 
 // Giữ state và các lời gọi API ở một nơi; các component con chỉ hiển thị và gọi lại handler.
 export default function useInventoryPage({ role }: { role: Role }) {
@@ -16,6 +17,7 @@ export default function useInventoryPage({ role }: { role: Role }) {
   const [productSearch, setProductSearch] = useState("");
   const [skuQuery, setSkuQuery] = useState("");
   const [skuSearch, setSkuSearch] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [values, setValues] = useState({
@@ -55,6 +57,36 @@ export default function useInventoryPage({ role }: { role: Role }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  const handleScannedCode = async (raw: string) => {
+    setError("");
+    try {
+      const scanned = parseScannedFields(raw, true);
+      let match = products.find((product) => product.maHH === scanned.code);
+      if (!match) {
+        const mappings = await apiRequest<{ maHH: string }[]>(
+          `/api/nha-cung-cap/sku/lookup?maSku=${encodeURIComponent(scanned.code)}`,
+        );
+        const codes = [...new Set(mappings.map((item) => item.maHH))];
+        if (codes.length > 1) {
+          throw new Error("Mã SKU này liên kết với nhiều hàng hóa. Vui lòng kiểm tra lại mã.");
+        }
+        match = products.find((product) => product.maHH === codes[0]);
+      }
+      if (!match?.maHH) {
+        throw new Error(`Không tìm thấy hàng hóa cho mã ${scanned.code}.`);
+      }
+      setProductQuery("");
+      setProductSearch("");
+      setSkuQuery(match.maHH);
+      setSkuSearch(match.maHH);
+      setCategoryFilter("");
+      setActiveFilter("all");
+      setCurrentPage(1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Không đọc được mã QR hàng hóa.");
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -252,6 +284,8 @@ export default function useInventoryPage({ role }: { role: Role }) {
 
   const matchesFilter = (product: Product, filter: InventoryFilter) => {
     if (filter === "all") return true;
+    if (filter === "enabled") return product.trangThai === "Hoạt động";
+    if (filter === "disabled") return product.trangThai === "Ngừng hoạt động";
     if (filter === "in") return product.soLuongTon > 0;
     if (filter === "low") return product.soLuongTon > 0 && product.soLuongTon <= 5;
     if (filter === "expiry") return product.maHH !== undefined && expiring.has(product.maHH);
@@ -271,6 +305,18 @@ export default function useInventoryPage({ role }: { role: Role }) {
 
   const filters: { id: InventoryFilter; label: string; icon: string; count: number }[] = [
     { id: "all", label: "Tất cả", icon: "", count: searchedProducts.length },
+    {
+      id: "enabled",
+      label: "Hoạt động",
+      icon: "",
+      count: searchedProducts.filter((product) => matchesFilter(product, "enabled")).length,
+    },
+    {
+      id: "disabled",
+      label: "Ngừng hoạt động",
+      icon: "",
+      count: searchedProducts.filter((product) => matchesFilter(product, "disabled")).length,
+    },
     {
       id: "in",
       label: "Còn hàng",
@@ -322,6 +368,9 @@ export default function useInventoryPage({ role }: { role: Role }) {
     skuQuery,
     setSkuQuery,
     setSkuSearch,
+    scannerOpen,
+    setScannerOpen,
+    handleScannedCode,
     categoryFilter,
     setCategoryFilter,
     selectedProduct,

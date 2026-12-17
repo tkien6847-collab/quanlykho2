@@ -93,6 +93,7 @@ public class NhatKyThaoTacService {
             String keyword,
             String phanHe,
             String hanhDong,
+            String trangThai,
             String vaiTro,
             LocalDate tuNgay,
             LocalDate denNgay
@@ -109,7 +110,11 @@ public class NhatKyThaoTacService {
         }
         String normalizedModule = blankToNull(phanHe);
         String normalizedAction = blankToNull(hanhDong);
+        String normalizedStatus = blankToNull(trangThai);
         String normalizedRole = blankToNull(vaiTro);
+        if (normalizedStatus != null && !java.util.List.of("Hoạt động", "Ngừng hoạt động").contains(normalizedStatus)) {
+            throw new IllegalArgumentException("Trạng thái lọc không hợp lệ.");
+        }
         if (normalizedRole != null && !java.util.List.of("ADMIN", "MANAGER", "EMPLOYEE").contains(normalizedRole)) {
             throw new IllegalArgumentException("Vai trò lọc không hợp lệ.");
         }
@@ -119,6 +124,7 @@ public class NhatKyThaoTacService {
                 normalizedKeyword,
                 normalizedModule,
                 normalizedAction,
+                normalizedStatus,
                 normalizedRole,
                 start,
                 endExclusive,

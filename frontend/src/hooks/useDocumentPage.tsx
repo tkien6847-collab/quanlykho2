@@ -257,6 +257,10 @@ export default function useDocumentPage({
     const id = line.id.maHH;
     requested.set(id, (requested.get(id) ?? 0) + (line.soLuongNhap ?? line.soLuongXuat ?? 0));
   });
+  const hasStockShortage = !inbound && stockProducts !== null &&
+    Array.from(requested).some(([id, quantity]) =>
+      (stockProducts.find((item) => item.maHH === id)?.soLuongTon ?? 0) < quantity,
+    );
   return {
     approval,
     employeeId,
@@ -298,6 +302,7 @@ export default function useDocumentPage({
     visibleDocs,
     priorityLots,
     requested,
+    hasStockShortage,
   };
 }
 export type DocumentPageState = ReturnType<typeof useDocumentPage>;

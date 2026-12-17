@@ -18,6 +18,7 @@ public interface NhatKyThaoTacRepository extends JpaRepository<NhatKyThaoTac, Lo
                     else log.nguoiThucHien end) like lower(concat('%', :keyword, '%')) escape '!')
               and (:phanHe is null or log.phanHe = :phanHe)
               and (:hanhDong is null or log.hanhDong = :hanhDong)
+              and (:trangThai is null or log.duLieuMoi like concat('%"trangThai":"', :trangThai, '"%'))
               and (:vaiTro is null
                 or (:vaiTro = 'ADMIN' and (lower(log.nguoiThucHien) like '% (admin)' or lower(log.nguoiThucHien) like '% (quản trị%'))
                 or (:vaiTro = 'MANAGER' and (lower(log.nguoiThucHien) like '% (quản lý)' or lower(log.nguoiThucHien) like '% (manager)'))
@@ -29,6 +30,7 @@ public interface NhatKyThaoTacRepository extends JpaRepository<NhatKyThaoTac, Lo
             @Param("keyword") String keyword,
             @Param("phanHe") String phanHe,
             @Param("hanhDong") String hanhDong,
+            @Param("trangThai") String trangThai,
             @Param("vaiTro") String vaiTro,
             @Param("tuNgay") LocalDateTime tuNgay,
             @Param("denNgay") LocalDateTime denNgay,

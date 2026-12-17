@@ -39,6 +39,7 @@ import java.util.regex.Pattern;
 public class TaiKhoanService {
     private static final Logger logger = LoggerFactory.getLogger(TaiKhoanService.class);
     private static final String PASSWORD_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+    private static final String LOGIN_URL = "https://quanlykho2-1.onrender.com/";
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
     private static final Pattern PHONE = Pattern.compile("^\\+?[0-9]{9,15}$");
@@ -243,7 +244,8 @@ public class TaiKhoanService {
         message.setTo(email);
         message.setSubject("Thông tin đăng nhập hệ thống quản lý kho");
         message.setText("Tài khoản của bạn đã được tạo.\nTên đăng nhập: " + username
-                + "\nMật khẩu: " + password);
+                + "\nMật khẩu: " + password
+                + "\nTruy cập để sử dụng: " + LOGIN_URL);
         try {
             mailSender.send(message);
         } catch (MailException exception) {
@@ -284,6 +286,7 @@ public class TaiKhoanService {
         message.setSubject("Khôi phục mật khẩu hệ thống quản lý kho");
         message.setText("Yêu cầu khôi phục mật khẩu của bạn đã được xử lý.\nTên đăng nhập: " + username
                 + "\nMật khẩu tạm thời: " + password
+                + "\nTruy cập để sử dụng: " + LOGIN_URL
                 + "\nVui lòng đăng nhập và đổi mật khẩu ngay.");
         try {
             mailSender.send(message);

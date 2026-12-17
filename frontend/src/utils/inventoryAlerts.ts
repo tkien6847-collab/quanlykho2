@@ -33,7 +33,7 @@ export function countInventoryWarnings(products: Product[], lots: StockLot[], to
   ).length;
 }
 
-export type InventoryFilter = "all" | "in" | "low" | "expiry" | "out";
+export type InventoryFilter = "all" | "enabled" | "disabled" | "in" | "low" | "expiry" | "out";
 
 // Gom cảnh báo theo mã hàng để một sản phẩm có nhiều lô chỉ được tính một lần trong mỗi nhóm.
 export function inventoryAlertSets(lots: StockLot[]) {

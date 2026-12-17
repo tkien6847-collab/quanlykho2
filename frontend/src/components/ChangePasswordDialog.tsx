@@ -14,6 +14,8 @@ interface Props {
 export default function ChangePasswordDialog({ onChanged, onLogout }: Props) {
   const [matKhauMoi, setMatKhauMoi] = useState("");
   const [xacNhanMatKhau, setXacNhanMatKhau] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -58,28 +60,54 @@ export default function ChangePasswordDialog({ onChanged, onLogout }: Props) {
         <form className="form-stack" onSubmit={(event) => void submit(event)}>
           <label className="field">
             <span>Mật khẩu mới *</span>
-            <input
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              autoFocus
-              value={matKhauMoi}
-              onChange={(event) => setMatKhauMoi(event.target.value)}
-              disabled={saving}
-            />
+            <div className="password-change-input-wrap">
+              <input
+                type={showNewPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                minLength={8}
+                autoFocus
+                value={matKhauMoi}
+                onChange={(event) => setMatKhauMoi(event.target.value)}
+                disabled={saving}
+              />
+              <button type="button" className="password-toggle" disabled={saving}
+                aria-label={showNewPassword ? "Ẩn mật khẩu mới" : "Hiện mật khẩu mới"}
+                aria-pressed={showNewPassword}
+                onClick={() => setShowNewPassword((visible) => !visible)}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+                  <circle cx="12" cy="12" r="2.5" />
+                  {!showNewPassword && <path d="M3 3l18 18" />}
+                </svg>
+              </button>
+            </div>
           </label>
           <label className="field">
             <span>Nhập lại mật khẩu mới *</span>
-            <input
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              value={xacNhanMatKhau}
-              onChange={(event) => setXacNhanMatKhau(event.target.value)}
-              disabled={saving}
-            />
+            <div className="password-change-input-wrap">
+              <input
+                type={showConfirmation ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                minLength={8}
+                value={xacNhanMatKhau}
+                onChange={(event) => setXacNhanMatKhau(event.target.value)}
+                disabled={saving}
+              />
+              <button type="button" className="password-toggle" disabled={saving}
+                aria-label={showConfirmation ? "Ẩn mật khẩu xác nhận" : "Hiện mật khẩu xác nhận"}
+                aria-pressed={showConfirmation}
+                onClick={() => setShowConfirmation((visible) => !visible)}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+                  <circle cx="12" cy="12" r="2.5" />
+                  {!showConfirmation && <path d="M3 3l18 18" />}
+                </svg>
+              </button>
+            </div>
           </label>
           <button className="button button-primary" type="submit" disabled={saving}>
             {saving ? "Đang cập nhật..." : "Đổi mật khẩu"}

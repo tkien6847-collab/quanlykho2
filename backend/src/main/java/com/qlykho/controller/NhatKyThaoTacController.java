@@ -26,10 +26,11 @@ public class NhatKyThaoTacController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String phanHe,
             @RequestParam(required = false) String hanhDong,
+            @RequestParam(required = false) String trangThai,
             @RequestParam(required = false) String vaiTro,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate tuNgay,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate denNgay
     ) {
-        return service.timKiem(page, size, keyword, phanHe, hanhDong, vaiTro, tuNgay, denNgay);
+        return service.timKiem(page, size, keyword, phanHe, hanhDong, trangThai, vaiTro, tuNgay, denNgay);
     }
 }

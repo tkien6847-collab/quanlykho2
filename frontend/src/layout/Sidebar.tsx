@@ -26,8 +26,8 @@ const navigationByRole: Record<Role, NavigationItem[]> = {
     { id: "manage-inout", label: "Quản lý nhập xuất", icon: "⇅", group: "KHO HÀNG" },
     { id: "inventory", label: "Quản lý hàng hóa", icon: "▣", group: "KHO HÀNG" },
     { id: "storage", label: "Vị trí lưu trữ", icon: "▤", group: "KHO HÀNG" },
-    { id: "categories", label: "Quản lý danh mục", icon: "▤", group: "KHO HÀNG" },
-    { id: "reports", label: "Thống kê & báo cáo", icon: "▤", group: "KHO HÀNG" },
+    { id: "categories", label: "Quản lý danh mục", icon: "▦", group: "KHO HÀNG" },
+    { id: "reports", label: "Thống kê & báo cáo", icon: "◔", group: "KHO HÀNG" },
   ],
   employee: [
     { id: "dashboard", label: "Tổng quan", icon: "▦", group: "TỔNG QUAN" },

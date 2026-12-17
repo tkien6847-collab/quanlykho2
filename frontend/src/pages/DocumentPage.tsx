@@ -137,7 +137,6 @@ export default function DocumentPage({
                       <th>Ưu tiên</th>
                       <th>Mã hàng</th>
                       <th>Tên hàng</th>
-                      <th>Mã lô</th>
                       <th>Ngày sản xuất</th>
                       <th>Hạn sử dụng</th>
                       <th>Ngày nhập</th>
@@ -190,7 +189,6 @@ export default function DocumentPage({
                           {catalog.products.find((item) => item.maHH === lot.maHH)?.tenHH ??
                             "Hàng không xác định"}
                         </td>
-                        <td>{lot.maLo || "—"}</td>
                         <td>{lot.ngaySanXuat || "—"}</td>
                         <td>{lot.hanSuDung || "Không hạn dùng"}</td>
                         <td>{lot.ngayNhap || "—"}</td>

@@ -147,6 +147,17 @@ public class PhieuXuatService {
             issue.setLucDuyet(LocalDateTime.now(MUI_GIO));
         } else {
             require(DUYET.equals(decision.trangThai()), "Quyết định duyệt không hợp lệ.");
+            List<ChiTietPhieuXuat> requested = details.findById_MaPX(id);
+            Map<String, Long> planned = new HashMap<>();
+            for (DongLayHang pick : ledger.pickList(id)) {
+                require(pick.getCanLay() != null && pick.getCanLay() > 0,
+                        "Danh sách lấy hàng có số lượng không hợp lệ.");
+                planned.merge(pick.getMaHH(), pick.getCanLay().longValue(), Long::sum);
+            }
+            require(!requested.isEmpty() && planned.size() == requested.size()
+                            && requested.stream().allMatch(line ->
+                                    planned.getOrDefault(line.getId().getMaHH(), 0L) == line.getSoLuongXuat().longValue()),
+                    "Danh sách lấy hàng không đủ số lượng yêu cầu.");
             ledger.issue(issue);
             issue.setTrangThai(DUYET);
             issue.setNguoiDuyet(reviewer);

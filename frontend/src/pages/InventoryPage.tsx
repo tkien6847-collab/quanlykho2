@@ -8,6 +8,7 @@ import { EXPIRY_WARNING_DAYS } from "../utils/inventoryAlerts";
 import useInventoryPage from "../hooks/useInventoryPage";
 import ProductFormDialog from "../components/inventory/ProductFormDialog";
 import ProductDetailDialog from "../components/inventory/ProductDetailDialog";
+import QRScanner from "../components/QRScanner";
 
 export default function InventoryPage({ role }: { role: Role }) {
   const state = useInventoryPage({ role });
@@ -23,6 +24,9 @@ export default function InventoryPage({ role }: { role: Role }) {
     skuQuery,
     setSkuQuery,
     setSkuSearch,
+    scannerOpen,
+    setScannerOpen,
+    handleScannedCode,
     categoryFilter,
     setCategoryFilter,
     setSelectedProduct,
@@ -85,15 +89,30 @@ export default function InventoryPage({ role }: { role: Role }) {
             setCurrentPage(1);
           }}
         >
-          <label className="field">
-            <span>Tìm theo tên hàng hóa</span>
-            <input
-              type="search"
-              value={productQuery}
-              placeholder="Nhập tên hàng hóa"
-              onChange={(event) => setProductQuery(event.target.value)}
-            />
-          </label>
+          <div className="field">
+            <label htmlFor="inventory-name-search">Tìm theo tên hàng hóa</label>
+            <div className="inventory-search-name-row">
+              <input
+                id="inventory-name-search"
+                type="search"
+                value={productQuery}
+                placeholder="Nhập tên hàng hóa"
+                onChange={(event) => setProductQuery(event.target.value)}
+              />
+              <button
+                type="button"
+                className="inventory-qr-button"
+                aria-label="Quét QR tìm hàng hóa"
+                title="Quét QR tìm hàng hóa"
+                disabled={loading}
+                onClick={() => setScannerOpen(true)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 3h7v7H3zM5 5v3h3V5zM14 3h7v7h-7zM16 5v3h3V5zM3 14h7v7H3zM5 16v3h3v-3zM14 14h3v3h-3zM19 14h2v2h-2zM19 19h2v2h-2zM14 19h3v2h-3z" fill="currentColor" fillRule="evenodd" />
+                </svg>
+              </button>
+            </div>
+          </div>
           <label className="field">
             <span>Tìm theo mã</span>
             <input
@@ -127,7 +146,7 @@ export default function InventoryPage({ role }: { role: Role }) {
         <div
           className="inventory-filter-list"
           role="group"
-          aria-label="Lọc hàng hóa theo tình trạng tồn kho"
+          aria-label="Lọc hàng hóa theo trạng thái hoạt động và tình trạng tồn kho"
         >
           {filters.map((filter) => (
             <button
@@ -306,6 +325,9 @@ export default function InventoryPage({ role }: { role: Role }) {
       </section>
       <ProductDetailDialog state={state} />
       <ProductFormDialog state={state} />
+      {scannerOpen && (
+        <QRScanner onDetected={(raw) => { void handleScannedCode(raw); }} onClose={() => setScannerOpen(false)} />
+      )}
       {showImport && (
         <div className="inventory-form-backdrop">
           <section className="panel form-panel inventory-form-panel" role="dialog" aria-modal="true" aria-labelledby="inventory-import-title">

@@ -30,6 +30,7 @@ export default function DocumentDetailDialog({ state }: { state: DocumentPageSta
     lineTable,
     picks,
     requested,
+    hasStockShortage,
   } = state;
   return (
     <>
@@ -211,20 +212,27 @@ export default function DocumentDetailDialog({ state }: { state: DocumentPageSta
               )}
               {actionable && (
                 <>
-                  <button
-                    className="button button-primary"
-                    disabled={busy}
-                    onClick={() =>
-                      void mutate(
-                        endpoint + "/" + idOf(doc) + "/trang-thai",
-                        "PATCH",
-                        { trangThai: "Đã duyệt" },
-                        "Đã duyệt phiếu và ghi nhận tồn kho.",
-                      )
-                    }
-                  >
-                    Duyệt và ghi sổ
-                  </button>
+                  <div className="wms-approval-action">
+                    <button
+                      className="button button-primary"
+                      disabled={busy || hasStockShortage}
+                      onClick={() =>
+                        void mutate(
+                          endpoint + "/" + idOf(doc) + "/trang-thai",
+                          "PATCH",
+                          { trangThai: "Đã duyệt" },
+                          "Đã duyệt phiếu và ghi nhận tồn kho.",
+                        )
+                      }
+                    >
+                      Duyệt và ghi sổ
+                    </button>
+                    {hasStockShortage && (
+                      <p className="wms-stock-shortage-note" role="status">
+                        Không thể duyệt vì thiếu hàng.
+                      </p>
+                    )}
+                  </div>
                   <label className="field">
                     Lý do từ chối (không bắt buộc)
                     <input
