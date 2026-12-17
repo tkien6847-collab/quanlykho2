@@ -32,6 +32,9 @@ public class TaiKhoan {
     @Column(name = "SuperAdmin", nullable = false, columnDefinition = "boolean default false")
     private boolean superAdmin = false;
 
+    @Column(name = "TokenVersion")
+    private Long tokenVersion = 0L;
+
     @Column(name = "TrangThai", nullable = false, length = 20)
     private String trangThai;
 
@@ -54,6 +57,8 @@ public class TaiKhoan {
     public void setCanDoiMatKhau(boolean canDoiMatKhau) { this.canDoiMatKhau = canDoiMatKhau; }
     public boolean isSuperAdmin() { return superAdmin; }
     public void setSuperAdmin(boolean superAdmin) { this.superAdmin = superAdmin; }
+    public long getTokenVersion() { return tokenVersion == null ? 0L : tokenVersion; }
+    public void setTokenVersion(long tokenVersion) { this.tokenVersion = tokenVersion; }
     public String getTrangThai() { return trangThai; }
     public void setTrangThai(String trangThai) { this.trangThai = trangThai; }
     public Integer getMaVaiTro() { return maVaiTro; }

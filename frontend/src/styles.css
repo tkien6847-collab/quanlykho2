@@ -840,6 +840,7 @@ td { font-size: 11px; }
 .inventory-filter-all.inventory-filter-active, .inventory-filter-all:hover { border-bottom-color: #1768c4; }
 .inventory-status-list { display: flex; flex-wrap: wrap; gap: 4px; }
 .inventory-location-list { display: flex; flex-direction: column; gap: 5px; white-space: nowrap; }
+.inventory-supplier-list { display: flex; flex-direction: column; gap: 5px; }
 .inventory-status { padding: 4px 7px; border-radius: 10px; font-size: 10px; font-weight: 600; }
 .inventory-status.normal { color: #23815b; background: #eaf8f1; }
 .inventory-status.low { color: #a96522; background: #fff4e6; }

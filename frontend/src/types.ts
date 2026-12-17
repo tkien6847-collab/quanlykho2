@@ -91,6 +91,12 @@ export interface Product {
   maDM?: number;
 }
 
+export interface ProductSupplier {
+  maNCC: number;
+  maNccCode: string | null;
+  tenNCC: string;
+}
+
 export interface Category {
   maDM: number;
   tenDM: string;

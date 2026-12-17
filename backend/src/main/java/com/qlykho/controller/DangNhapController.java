@@ -52,7 +52,8 @@ public class DangNhapController {
     }
 
     @PostMapping("/logout")
-    public void dangXuat(HttpServletRequest request, HttpServletResponse response) {
+    public void dangXuat(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
+        dangNhapService.dangXuat(authentication.getName());
         response.addHeader(HttpHeaders.SET_COOKIE, authCookie.clear(request));
     }
 

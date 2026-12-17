@@ -2,6 +2,7 @@ package com.qlykho.controller;
 
 import com.qlykho.dto.CapNhatTrangThaiRequest;
 import com.qlykho.entity.HangHoa;
+import com.qlykho.dto.NhaCungCapHangHoaResponse;
 import com.qlykho.service.HangHoaService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -33,6 +34,11 @@ public class HangHoaController {
     @GetMapping
     public List<HangHoa> layDanhSachHangHoa() {
         return hangHoaService.layDanhSachHangHoa();
+    }
+
+    @GetMapping("/nha-cung-cap")
+    public List<NhaCungCapHangHoaResponse> nhaCungCapDangHoatDong(@RequestParam String maHH) {
+        return hangHoaService.nhaCungCapDangHoatDong(maHH);
     }
 
     @GetMapping("/tra-cuu")

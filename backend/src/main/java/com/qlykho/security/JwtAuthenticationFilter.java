@@ -64,6 +64,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String username = jwtService.extractUsername(token);
                 taiKhoanRepository.findByTenDangNhap(username)
                         .filter(TaiKhoan::dangHoatDong)
+                        .filter(account -> jwtService.matchesTokenVersion(token, account.getTokenVersion()))
                         .filter(account -> {
                             String path = request.getServletPath();
                             if (account.isCanDoiMatKhau()

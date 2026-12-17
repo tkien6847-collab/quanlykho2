@@ -2,6 +2,8 @@ package com.qlykho.service;
 
 import com.qlykho.entity.DanhMuc;
 import com.qlykho.entity.HangHoa;
+import com.qlykho.entity.NhaCungCap;
+import com.qlykho.dto.NhaCungCapHangHoaResponse;
 import com.qlykho.entity.KeLuuTru;
 import com.qlykho.entity.ViTriKho;
 import com.qlykho.repository.DanhMucRepository;
@@ -68,6 +70,14 @@ public class HangHoaService {
     public List<HangHoa> layDanhSachHangHoa() {
         return hangHoaRepository.findAll().stream()
                 .map(this::includeCategoryName)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<NhaCungCapHangHoaResponse> nhaCungCapDangHoatDong(String maHH) {
+        return nhaCungCapRepository.findActiveByProduct(maHH, NhaCungCap.HOAT_DONG).stream()
+                .map(supplier -> new NhaCungCapHangHoaResponse(
+                        supplier.getMaNCC(), supplier.getMaNccCode(), supplier.getTenNCC()))
                 .toList();
     }
 

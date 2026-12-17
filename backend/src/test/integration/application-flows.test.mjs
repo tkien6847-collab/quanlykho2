@@ -2,6 +2,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { testClient } from "./test-client.mjs";
 
+test("logout invalidates the previous bearer token but allows a fresh login", async () => {
+  const { api, request, login, manager, tag } = await testClient();
+  const identity = await api("GET", "auth/me", manager);
+  const logout = await request("POST", "auth/logout", manager);
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers.get("set-cookie") ?? "", /accessToken=;/);
+  await logout.text();
+  await api("GET", "auth/me", manager, undefined, 401);
+  const freshToken = await login(identity.tenDangNhap, "Local-test-" + tag);
+  assert.equal((await api("GET", "auth/me", freshToken)).tenDangNhap, identity.tenDangNhap);
+});
+
 test("accounts, employee directory, accountant profile and reports", async () => {
   const { api, login, admin, manager, credentials, tag } = await testClient();
   const person = { hoTen: "Nhân sự " + tag, chucVu: "Thủ kho" };

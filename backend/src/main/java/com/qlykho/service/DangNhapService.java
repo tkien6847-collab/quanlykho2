@@ -48,7 +48,7 @@ public class DangNhapService {
         VaiTro vaiTro = vaiTroRepository.findById(taiKhoan.getMaVaiTro())
                 .orElseThrow(() -> new BadCredentialsException("Tài khoản chưa được gán vai trò hợp lệ."));
         return new DangNhapResponse(
-                jwtService.createToken(taiKhoan.getTenDangNhap()),
+                jwtService.createToken(taiKhoan.getTenDangNhap(), taiKhoan.getTokenVersion()),
                 taiKhoan.getTenDangNhap(),
                 vaiTro.getMaVaiTro(),
                 vaiTro.getTenVaiTro(),
@@ -72,6 +72,13 @@ public class DangNhapService {
                 account.getMaNV(),
                 account.isCanDoiMatKhau()
         );
+    }
+
+    @Transactional
+    public void dangXuat(String username) {
+        TaiKhoan account = taiKhoanRepository.findByTenDangNhapForUpdate(username)
+                .orElseThrow(() -> new BadCredentialsException("Tài khoản không còn tồn tại."));
+        account.setTokenVersion(account.getTokenVersion() + 1);
     }
 
     @Transactional

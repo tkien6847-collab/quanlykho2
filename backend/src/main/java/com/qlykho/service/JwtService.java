@@ -24,12 +24,13 @@ public class JwtService {
         signingKey = Keys.hmacShaKeyFor(keyBytes);
     }
 
-    public String createToken(String username) {
+    public String createToken(String username, long tokenVersion) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .setSubject(username)
                 .setIssuedAt(Date.from(now))
                 .setExpiration(Date.from(now.plus(8, ChronoUnit.HOURS)))
+                .claim("ver", tokenVersion)
                 .signWith(signingKey)
                 .compact();
     }
@@ -41,6 +42,16 @@ public class JwtService {
     public boolean isValid(String token) {
         try {
             return claims(token).getExpiration().after(new Date());
+        } catch (RuntimeException exception) {
+            return false;
+        }
+    }
+
+    public boolean matchesTokenVersion(String token, long currentVersion) {
+        try {
+            Object version = claims(token).get("ver");
+            return version == null ? currentVersion == 0L
+                    : version instanceof Number number && number.longValue() == currentVersion;
         } catch (RuntimeException exception) {
             return false;
         }

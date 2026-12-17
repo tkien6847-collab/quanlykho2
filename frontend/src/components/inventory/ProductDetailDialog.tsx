@@ -2,11 +2,43 @@
  * Popup chi tiết sản phẩm: thông tin hàng hóa, hình ảnh và vị trí tồn kho.
  * Dùng state từ useInventoryPage.ts; cho phép chuyển sang form chỉnh sửa.
  */
+import { useEffect, useState } from "react";
 import type { InventoryPageState } from "../../hooks/useInventoryPage";
+import { apiRequest } from "../../services/api";
+import type { ProductSupplier } from "../../types";
 
 // Phần giao diện được tách từ InventoryPage.tsx; dùng chung state với màn hình cha.
 export default function ProductDetailDialog({ state }: { state: InventoryPageState }) {
   const { selectedProduct, setSelectedProduct, startEdit, productStorageLocations, role } = state;
+  const [suppliers, setSuppliers] = useState<ProductSupplier[]>([]);
+  const [suppliersLoading, setSuppliersLoading] = useState(false);
+  const [suppliersError, setSuppliersError] = useState("");
+
+  useEffect(() => {
+    const code = selectedProduct?.maHH;
+    if (!code) {
+      setSuppliers([]);
+      setSuppliersError("");
+      return;
+    }
+    const controller = new AbortController();
+    setSuppliers([]);
+    setSuppliersError("");
+    setSuppliersLoading(true);
+    void apiRequest<ProductSupplier[]>(`/api/hang-hoa/nha-cung-cap?${new URLSearchParams({ maHH: code })}`, {
+      signal: controller.signal,
+    }).then((items) => {
+      if (!controller.signal.aborted) setSuppliers(items);
+    }).catch((cause: unknown) => {
+      if (!controller.signal.aborted) {
+        setSuppliersError(cause instanceof Error ? cause.message : "Không tải được nhà cung cấp.");
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setSuppliersLoading(false);
+    });
+    return () => controller.abort();
+  }, [selectedProduct?.maHH]);
+
   return (
     <>
       {selectedProduct && (
@@ -74,6 +106,18 @@ export default function ProductDetailDialog({ state }: { state: InventoryPageSta
                 <div>
                   <dt>Vị trí</dt>
                   <dd className="inventory-location-list">{productStorageLocations(selectedProduct).map((code) => <span key={code}>{code}</span>)}{productStorageLocations(selectedProduct).length === 0 && "—"}</dd>
+                </div>
+                <div>
+                  <dt>Nhà cung cấp đang hoạt động</dt>
+                  <dd className="inventory-supplier-list">
+                    {suppliersLoading ? "Đang tải..." : suppliersError || (
+                      suppliers.length ? suppliers.map((supplier) => (
+                        <span key={supplier.maNCC}>
+                          {supplier.tenNCC}{supplier.maNccCode ? ` (${supplier.maNccCode})` : ""}
+                        </span>
+                      )) : "Chưa có nhà cung cấp đang hoạt động"
+                    )}
+                  </dd>
                 </div>
                 <div>
                   <dt>Trạng thái</dt>
