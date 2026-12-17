@@ -38,7 +38,7 @@ public class ChiTietPhieuNhapService {
                 .map(phieuNhap -> {
                     staffRepository.findById(phieuNhap.getMaNV()).ifPresent(person -> {
                         phieuNhap.setTenNguoiLap(person.getHoTen());
-                        phieuNhap.setSoNguoiLap(person.getSoHienThi());
+                        phieuNhap.setSoNguoiLap(person.getMaNV());
                     });
                     var lines = chiTietPhieuNhapRepository.findByMaPNOrderByMaDong(maPN);
                     lines.forEach(line -> line.setPhanBoViTri(

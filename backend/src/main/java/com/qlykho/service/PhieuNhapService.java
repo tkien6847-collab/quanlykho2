@@ -56,7 +56,7 @@ public class PhieuNhapService {
             NhanVien person = names.get(document.getMaNV());
             if (person != null) {
                 document.setTenNguoiLap(person.getHoTen());
-                document.setSoNguoiLap(person.getSoHienThi());
+                document.setSoNguoiLap(person.getMaNV());
             }
         });
         return list;
@@ -83,7 +83,7 @@ public class PhieuNhapService {
         receipt.setMaNV(staff);
         staffRepository.findById(staff).ifPresent(person -> {
             receipt.setTenNguoiLap(person.getHoTen());
-            receipt.setSoNguoiLap(person.getSoHienThi());
+            receipt.setSoNguoiLap(person.getMaNV());
         });
         receipt.setNgayNhap(request.ngayNhap());
         if (id == null) receipt.setMaPhieu(maPhieuService.next("PN", request.ngayNhap()));

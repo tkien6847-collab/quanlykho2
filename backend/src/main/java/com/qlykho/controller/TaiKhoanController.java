@@ -73,9 +73,10 @@ public class TaiKhoanController {
     @PatchMapping("/{maTK}/vai-tro")
     public TaiKhoanResponse capNhatVaiTro(
             @PathVariable Integer maTK,
-            @RequestBody CapNhatVaiTroRequest request
+            @RequestBody CapNhatVaiTroRequest request,
+            Authentication authentication
     ) {
-        return taiKhoanService.capNhatVaiTro(maTK, request.maVaiTro());
+        return taiKhoanService.capNhatVaiTro(maTK, request.maVaiTro(), authentication.getName());
     }
 
     @PatchMapping("/{maTK}/trang-thai")

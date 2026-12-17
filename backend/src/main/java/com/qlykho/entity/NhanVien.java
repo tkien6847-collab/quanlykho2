@@ -16,12 +16,6 @@ public class NhanVien {
     @Column(name = "MaNV")
     private Integer maNV;
 
-    @Column(name = "SoHienThi", unique = true)
-    private Integer soHienThi;
-
-    public Integer getSoHienThi() { return soHienThi; }
-    public void setSoHienThi(Integer soHienThi) { this.soHienThi = soHienThi; }
-
     @Column(name = "HoTen", nullable = false, length = 50)
     private String hoTen;
 

@@ -30,7 +30,7 @@ test("product images through multipart create, edit and delete", async (t) => {
   await api("POST", "hang-hoa", null, parts(data, png), 401);
   await edit(parts(data, Buffer.alloc(0)), 400);
   await edit(parts(data, Buffer.from("text")), 400);
-  await edit(parts(data, Buffer.alloc(5 * 1024 * 1024 + 1)), 413);
+  await edit(parts(data, Buffer.alloc(50 * 1024 * 1024 + 1)), 400);
   assert.equal((await saved()).hinhAnh, oldUrl);
   if (!mockPort) {
     const error = await edit(parts(data, png), 503);

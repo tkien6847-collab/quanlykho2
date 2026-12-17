@@ -29,7 +29,7 @@ export default function Workspace({ page, role, employeeId, onNavigate }: Worksp
   if (page === "reports") return <ReportsPage />;
   if (page === "manage-inout") return <ManageInboundOutboundPage />;
   if (page === "storage") return <StoragePage canManage={role === "manager" || role === "admin"} />;
-  if (page === "accounts") return <AccountsPage />;
+  if (page === "accounts") return <AccountsPage currentEmployeeId={employeeId} />;
   if (page === "audit-logs" && role === "admin") return <AuditLogsPage />;
   if (page === "categories" && role !== "employee") return <CategoryPage />;
   if (page === "inbound" || page === "outbound")

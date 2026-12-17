@@ -314,7 +314,7 @@ export default function InventoryPage({ role }: { role: Role }) {
               <button type="button" className="text-button" disabled={saving} onClick={() => { setShowImport(false); setExcelFile(null); }}>Đóng</button>
             </div>
             <form onSubmit={(event) => void importExcel(event)}>
-              <p>File .xlsx gồm 5 cột theo đúng thứ tự: <strong>Mã hàng hóa, Tên hàng hóa, Đơn vị tính, Đơn giá, Danh mục</strong>.</p>
+              <p>File .xlsx tối đa 50 MB, gồm 5 cột theo đúng thứ tự: <strong>Mã hàng hóa, Tên hàng hóa, Đơn vị tính, Đơn giá, Danh mục</strong>.</p>
               <p>Để trống mã hàng hóa nếu muốn hệ thống tự tạo. Tên danh mục phải có sẵn và đang hoạt động. Ảnh không bắt buộc; tồn kho ban đầu là 0.</p>
               <p><a href="/api/hang-hoa/mau-excel" download="mau-san-pham.xlsx">Tải file Excel mẫu</a></p>
               <label className="field">

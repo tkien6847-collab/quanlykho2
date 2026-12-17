@@ -35,8 +35,8 @@ export default function useInventoryPage({ role }: { role: Role }) {
   const imageInput = useRef<HTMLInputElement>(null);
 
   const imageError =
-    imageFile && (imageFile.size === 0 || imageFile.size > 5 * 1024 * 1024)
-      ? "Vui lòng chọn ảnh có nội dung và dung lượng tối đa 5 MB."
+    imageFile && (imageFile.size === 0 || imageFile.size > 50 * 1024 * 1024)
+      ? "Vui lòng chọn ảnh có nội dung và dung lượng tối đa 50 MB."
       : imageFile && !["image/jpeg", "image/png", "image/gif"].includes(imageFile.type)
         ? "Vui lòng chọn ảnh JPG, PNG hoặc GIF."
         : "";
@@ -157,6 +157,10 @@ export default function useInventoryPage({ role }: { role: Role }) {
   const importExcel = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!excelFile || role === "employee") return;
+    if (excelFile.size === 0 || excelFile.size > 50 * 1024 * 1024) {
+      setError("Vui lòng chọn file Excel có nội dung và dung lượng tối đa 50 MB.");
+      return;
+    }
     setSaving(true);
     setError("");
     setNotice("");

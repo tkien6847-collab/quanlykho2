@@ -31,7 +31,7 @@ export function accountRoleBadgeClass(roleName: string) {
 }
 
 // Giữ state và các lời gọi API ở một nơi; các component con chỉ hiển thị và gọi lại handler.
-export default function useAccountsPage() {
+export default function useAccountsPage(currentEmployeeId: number) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -143,7 +143,10 @@ export default function useAccountsPage() {
 
   const rows = filtered.slice(firstRow, firstRow + accountsPerPage);
 
+  const canEditRole = (account: Account) => !account.superAdmin && account.maNV !== currentEmployeeId;
+
   const saveRole = async (a: Account) => {
+    if (!canEditRole(a)) return;
     const selectedRole = Number(roleValues[a.maTK]);
     if (!roles.some((role) => role.maVaiTro === selectedRole)) return;
     try {
@@ -234,6 +237,7 @@ export default function useAccountsPage() {
     firstRow,
     rows,
     saveRole,
+    canEditRole,
     toggle,
     createAccount,
   };

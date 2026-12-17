@@ -36,9 +36,9 @@ public class ExcelHangHoa {
     }
 
     public List<ExcelRow> read(MultipartFile file) {
-        if (file == null || file.isEmpty() || file.getSize() > 5L * 1024 * 1024
+        if (file == null || file.isEmpty() || file.getSize() > 50L * 1024 * 1024
                 || file.getOriginalFilename() == null || !file.getOriginalFilename().toLowerCase().endsWith(".xlsx")) {
-            throw new IllegalArgumentException("Chọn file .xlsx hợp lệ, tối đa 5 MB.");
+            throw new IllegalArgumentException("Chọn file .xlsx hợp lệ, tối đa 50 MB.");
         }
         try (XSSFWorkbook workbook = new XSSFWorkbook(file.getInputStream())) {
             if (workbook.getNumberOfSheets() != 1) throw new IllegalArgumentException("File Excel cần có đúng một sheet.");

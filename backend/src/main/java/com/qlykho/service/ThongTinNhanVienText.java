@@ -39,7 +39,7 @@ final class ThongTinNhanVienText {
         return name;
     }
 
-    static ThongTinCaNhan hoSoHienThi(NhanVien employee, String username) {
+    static ThongTinCaNhan hoSoCaNhan(NhanVien employee, String username) {
         String gender = giaTriTuyChon(suaMaHoaCu(employee.getGioiTinh()));
         String address = giaTriTuyChon(suaMaHoaCu(employee.getDiaChi()));
         String email = giaTriTuyChon(employee.getEmail());

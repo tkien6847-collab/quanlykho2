@@ -34,7 +34,7 @@ public class ChiTietPhieuXuatService {
                 .map(phieuXuat -> {
                     staffRepository.findById(phieuXuat.getMaNV()).ifPresent(person -> {
                         phieuXuat.setTenNguoiLap(person.getHoTen());
-                        phieuXuat.setSoNguoiLap(person.getSoHienThi());
+                        phieuXuat.setSoNguoiLap(person.getMaNV());
                     });
                     return new PhieuXuatChiTietResponse(
                             phieuXuat,

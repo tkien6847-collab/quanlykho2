@@ -152,7 +152,7 @@ export default function ProductFormDialog({ state }: { state: InventoryPageState
                   }}
                 />
                 <small id="product-image-help">
-                  {imageError || "JPG, PNG hoặc GIF, tối đa 5 MB."}
+                  {imageError || "JPG, PNG hoặc GIF, tối đa 50 MB."}
                 </small>
                 {shownImage && (
                   <img className="product-preview" src={shownImage} alt="Ảnh hàng hóa" />

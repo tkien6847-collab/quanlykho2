@@ -36,7 +36,7 @@ public class AnhHangHoaService {
 
     public void upload(HangHoa product, MultipartFile file) {
         if (file.isEmpty()) throw new IllegalArgumentException("Vui lòng chọn ảnh có nội dung.");
-        if (file.getSize() > 5L * 1024 * 1024) throw new IllegalArgumentException("Ảnh không được vượt quá 5 MB.");
+        if (file.getSize() > 50L * 1024 * 1024) throw new IllegalArgumentException("Ảnh không được vượt quá 50 MB.");
         byte[] content;
         try {
             content = file.getBytes();

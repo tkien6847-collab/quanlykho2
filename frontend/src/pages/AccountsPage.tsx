@@ -9,8 +9,8 @@ import useAccountsPage, {
 import CreateAccountDialog from "../components/accounts/CreateAccountDialog";
 import AccountExcelDialog from "../components/accounts/AccountExcelDialog";
 
-export default function AccountsPage() {
-  const state = useAccountsPage();
+export default function AccountsPage({ currentEmployeeId }: { currentEmployeeId: number }) {
+  const state = useAccountsPage(currentEmployeeId);
   const {
     loading,
     error,
@@ -34,6 +34,7 @@ export default function AccountsPage() {
     firstRow,
     rows,
     saveRole,
+    canEditRole,
     toggle,
   } = state;
   return (
@@ -134,27 +135,31 @@ export default function AccountsPage() {
                         >
                           {account.tenVaiTro}
                         </span>
-                        <select
-                          value={roleValues[account.maTK] ?? ""}
-                          onChange={(event) => {
-                            const role = event.target.value;
-                            setRoleValues((current) => ({ ...current, [account.maTK]: role }));
-                          }}
-                        >
-                          {!roleValues[account.maTK] && <option value="">Chọn vai trò</option>}
-                          {roles.map((choice) => (
-                            <option key={choice.maVaiTro} value={choice.maVaiTro}>
-                              {choice.tenVaiTro}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          className="button button-secondary account-action-button"
-                          disabled={!roleValues[account.maTK]}
-                          onClick={() => void saveRole(account)}
-                        >
-                          Lưu
-                        </button>
+                        {canEditRole(account) && (
+                          <>
+                            <select
+                              value={roleValues[account.maTK] ?? ""}
+                              onChange={(event) => {
+                                const role = event.target.value;
+                                setRoleValues((current) => ({ ...current, [account.maTK]: role }));
+                              }}
+                            >
+                              {!roleValues[account.maTK] && <option value="">Chọn vai trò</option>}
+                              {roles.map((choice) => (
+                                <option key={choice.maVaiTro} value={choice.maVaiTro}>
+                                  {choice.tenVaiTro}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              className="button button-secondary account-action-button"
+                              disabled={!roleValues[account.maTK]}
+                              onClick={() => void saveRole(account)}
+                            >
+                              Lưu
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                     <td>
