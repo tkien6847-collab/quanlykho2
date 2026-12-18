@@ -1,5 +1,11 @@
 package com.qlykho.service;
 
+/**
+ * Xử lý nghiệp vụ tài khoản, vai trò, mật khẩu và thông báo email.
+ * Khi nhập Excel, dùng ExcelTaiKhoan để đọc dữ liệu, kiểm tra từng dòng và trùng lặp
+ * trong file/cơ sở dữ liệu, sau đó tạo tài khoản theo vai trò trong một giao dịch.
+ */
+
 import com.qlykho.dto.TaiKhoanResponse;
 import com.qlykho.dto.QuenMatKhauRequest;
 import com.qlykho.dto.TaoTaiKhoanQuanLyRequest;

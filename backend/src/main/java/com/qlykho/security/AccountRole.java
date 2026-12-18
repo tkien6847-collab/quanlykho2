@@ -1,5 +1,10 @@
 package com.qlykho.security;
 
+/**
+ * Chuẩn hóa tên vai trò lấy từ dữ liệu tài khoản thành ADMIN, MANAGER hoặc EMPLOYEE.
+ * Trả về UNKNOWN khi tên vai trò không được nhận diện để tránh cấp quyền sai.
+ */
+
 import java.text.Normalizer;
 import java.util.Locale;
 

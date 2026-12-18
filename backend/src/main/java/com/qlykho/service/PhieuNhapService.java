@@ -109,6 +109,10 @@ public class PhieuNhapService {
             HangHoa product = products.findById(productCode).orElseGet(() -> createProduct(line, productCode));
             require(!"Ngừng hoạt động".equals(product.getTrangThai()),
                     "Hàng hóa " + productCode + " đã ngừng hoạt động. Hãy kích hoạt lại trước khi chọn vị trí nhập.");
+            DanhMuc category = categories.findById(product.getMaDM())
+                    .orElseThrow(() -> new IllegalArgumentException("Danh mục của hàng hóa không tồn tại."));
+            require(DanhMuc.HOAT_DONG.equals(category.getTrangThai()),
+                    "Danh mục " + category.getTenDM() + " đã ngừng hoạt động, không thể nhập hàng.");
             requireText(line.maLo(), 60, "Cần nhập mã lô (tối đa 60 ký tự).");
             require(line.tinhTrang() != null && Set.of(DAT, LOI, HONG).contains(line.tinhTrang()), "Cần chọn tình trạng hàng.");
             require(line.ngaySanXuat() == null || !line.ngaySanXuat().isAfter(receipt.getNgayNhap()),
@@ -153,6 +157,9 @@ public class PhieuNhapService {
 
     private HangHoa createProduct(ChiTietPhieuNhapRequest line, String productCode) {
         requireText(line.tenHH(), 100, "Cần nhập tên hàng hóa mới (tối đa 100 ký tự).");
+        if (products.existsByNormalizedNameExceptId(line.tenHH().strip(), null)) {
+            throw new IllegalArgumentException("Tên hàng hóa đã tồn tại. Vui lòng chọn hàng hóa hiện có hoặc nhập tên khác.");
+        }
         requireText(line.donViTinh(), 20, "Cần nhập đơn vị tính hàng hóa mới (tối đa 20 ký tự).");
         require(line.maDM() != null, "Cần chọn danh mục cho hàng hóa mới.");
         DanhMuc category = categories.findById(line.maDM())

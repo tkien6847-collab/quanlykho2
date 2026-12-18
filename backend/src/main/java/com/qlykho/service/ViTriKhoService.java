@@ -289,8 +289,19 @@ public class ViTriKhoService {
         if (tuViTri == null || tuViTri.isBlank() || soLuong == null || soLuong < 1) {
             throw new IllegalArgumentException("Vui lòng chọn vị trí nguồn và số lượng chuyển hợp lệ.");
         }
-        HangHoa product = hangHoaRepository.lockById(maHH)
-                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy hàng hóa."));
+        // Khóa theo thứ tự mã hàng để xử lý cả vị trí cũ còn sót sau khi xuất hết.
+        Set<String> productIds = new java.util.TreeSet<>();
+        productIds.add(maHH);
+        hangHoaRepository.findAll().stream()
+                .filter(item -> item.getViTriKe() != null
+                        && item.getViTriKe().equalsIgnoreCase(maViTriCode.trim()))
+                .map(HangHoa::getMaHH).forEach(productIds::add);
+        Map<String, HangHoa> lockedProducts = new HashMap<>();
+        for (String id : productIds) {
+            hangHoaRepository.lockById(id).ifPresent(item -> lockedProducts.put(id, item));
+        }
+        HangHoa product = lockedProducts.get(maHH);
+        if (product == null) throw new NoSuchElementException("Không tìm thấy hàng hóa.");
         viTriKhoRepository.lockAll();
         ViTriKho destination = viTriKhoRepository.findByMaViTriCodeIgnoreCase(maViTriCode.trim())
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy vị trí kho."));
@@ -299,6 +310,15 @@ public class ViTriKhoService {
         }
         if (product.getMaHH() == null) throw new IllegalArgumentException("Mã hàng hóa không hợp lệ.");
         requireCategoryAllowed(destination, product.getMaDM());
+        for (HangHoa item : lockedProducts.values()) {
+            if (!item.getMaHH().equals(maHH) && item.getViTriKe() != null
+                    && item.getViTriKe().equalsIgnoreCase(destination.getMaViTriCode())
+                    && Integer.valueOf(0).equals(item.getSoLuongTon())
+                    && stock.existsByMaHH(item.getMaHH())
+                    && stock.findByMaHHOrderById(item.getMaHH()).stream().noneMatch(lot -> lot.getConLai() > 0)) {
+                item.setViTriKe(null);
+            }
+        }
         boolean occupied = hangHoaRepository.findAll().stream()
                 .anyMatch(item -> !item.getMaHH().equals(maHH)
                         && item.getViTriKe() != null

@@ -1,5 +1,10 @@
 package com.qlykho.security;
 
+/**
+ * Đọc, tạo và xóa cookie chứa JWT đăng nhập.
+ * Cấu hình HttpOnly, SameSite, Secure và thời hạn cookie cho phản hồi HTTP.
+ */
+
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;

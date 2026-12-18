@@ -1,5 +1,11 @@
 package com.qlykho.service;
 
+/**
+ * Xử lý nghiệp vụ hàng hóa: tra cứu, thêm, sửa, đổi trạng thái và xóa.
+ * Khi nhập Excel, dùng ExcelHangHoa để đọc từng dòng rồi áp dụng cùng quy tắc thêm
+ * hàng hóa, kiểm tra trùng mã/tên và ghi nhật ký; đồng thời cung cấp file mẫu Excel.
+ */
+
 import com.qlykho.entity.DanhMuc;
 import com.qlykho.entity.HangHoa;
 import com.qlykho.entity.NhaCungCap;
@@ -119,6 +125,7 @@ public class HangHoaService {
         hangHoa.setSoLuongTon(0);
         hangHoa.setTrangThai("Hoạt động");
         validate(hangHoa, null);
+        requireUniqueName(hangHoa.getTenHH(), null);
         hangHoa.setMaHH(MaHangHoa.resolve(hangHoa.getMaHH(), hangHoa.getTenDM(), hangHoa.getTenHH()));
         if (hangHoaRepository.existsById(hangHoa.getMaHH())) {
             throw new IllegalArgumentException("Mã hàng hóa đã tồn tại. Vui lòng nhập mã khác.");
@@ -161,6 +168,7 @@ public class HangHoaService {
             thongTinMoi.setSoLuongTon(hangHoa.getSoLuongTon());
         }
         validate(thongTinMoi, hangHoa.getViTriKe());
+        requireUniqueName(thongTinMoi.getTenHH(), maHH);
         if (anh != null) {
             images.upload(thongTinMoi, anh);
             images.deleteAfterCommit(hangHoa.getCloudinaryPublicId());
@@ -262,6 +270,12 @@ public class HangHoaService {
         }
         hangHoa.setMaDM(category.getMaDM());
         hangHoa.setTenDM(category.getTenDM());
+    }
+
+    private void requireUniqueName(String name, String excludedId) {
+        if (hangHoaRepository.existsByNormalizedNameExceptId(name.strip(), excludedId)) {
+            throw new IllegalArgumentException("Tên hàng hóa đã tồn tại. Vui lòng nhập tên khác.");
+        }
     }
 
     private void validate(HangHoa hangHoa, String currentLocation) {

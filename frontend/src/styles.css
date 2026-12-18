@@ -873,6 +873,8 @@ td { font-size: 11px; }
 .wms-actions { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin: .75rem 0; }
 .wms-approval-action { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .wms-review-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
+.document-date-filter { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+.document-date-filter .field { width: 170px; }
 .wms-stock-review { margin: 18px 0; }
 .wms-stock-review h3 { margin: 0 0 6px; color: #263750; font-size: 13px; }
 .wms-stock-review p { margin: 0 0 10px; color: #758196; font-size: 11px; }

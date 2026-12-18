@@ -222,6 +222,16 @@ export default function DocumentDetailsStep({ state }: { state: DocumentFormStat
                       onChange={(event) => {
                         const code = event.target.value;
                         const match = matchedProduct(code);
+                        if (
+                          match &&
+                          !catalog.categories.some((category) => category.maDM === match.maDM)
+                        ) {
+                          setFlowError(
+                            `Danh mục "${match.tenDM || `#${match.maDM}`}" đã ngừng hoạt động, không thể nhập hàng.`,
+                          );
+                          return;
+                        }
+                        setFlowError("");
                         change(index, {
                           product: code,
                           supplierSku: undefined,
@@ -234,9 +244,21 @@ export default function DocumentDetailsStep({ state }: { state: DocumentFormStat
                       }}
                     >
                       <option value="">Chọn hàng hóa</option>
-                      {catalog.products.map((item) => (
-                        <option key={item.maHH} value={item.maHH}>{item.tenHH} · #{item.maHH}</option>
-                      ))}
+                      {catalog.products
+                        .filter(
+                          (item) =>
+                            item.maHH === row.product ||
+                            catalog.categories.some((category) => category.maDM === item.maDM),
+                        )
+                        .map((item) => (
+                          <option
+                            key={item.maHH}
+                            value={item.maHH}
+                            disabled={!catalog.categories.some((category) => category.maDM === item.maDM)}
+                          >
+                            {item.tenHH} · #{item.maHH}
+                          </option>
+                        ))}
                     </select>
                   ) : (
                     <select
@@ -263,6 +285,17 @@ export default function DocumentDetailsStep({ state }: { state: DocumentFormStat
                   )}
                   {row.unit && <small className="text-slate-500">{row.unit}</small>}
                 </label>
+                {inbound && (
+                  <label className="field">
+                    Danh mục
+                    <input
+                      type="text"
+                      readOnly
+                      value={matchedProduct(row.product)?.tenDM || ""}
+                      placeholder="Tự điền theo hàng hóa"
+                    />
+                  </label>
+                )}
                 <label className="field">
                   {inbound ? "Số lượng" : "Số lượng yêu cầu"}
                   <input

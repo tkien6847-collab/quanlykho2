@@ -2,6 +2,8 @@
 
 Ứng dụng gồm giao diện React/TypeScript, API Spring Boot và MySQL. Người dùng đăng nhập theo vai trò để quản lý hàng hóa, danh mục, vị trí kho, phiếu nhập/xuất, đối tác, hồ sơ cá nhân, tài khoản, báo cáo và nhật ký thao tác.
 
+**Ôn thi tự luận** · [20 câu hỏi và bài làm mẫu](docs/on-tap-khoflow.md) · [Bản PDF để in và luyện viết 1 câu trong 20 phút](docs/on-tap-khoflow.pdf)
+
 ## Bắt đầu từ đâu?
 
 - Muốn sửa **một màn hình**: xem bảng `frontend/src/pages/` bên dưới. Mỗi file TSX có comment đầu file giải thích chức năng và file liên quan.
@@ -28,7 +30,6 @@
 │       ├── main/
 │       │   ├── java/com/qlykho/   # Mã Java, chia theo lớp ở bảng bên dưới
 │       │   └── resources/application.properties # Cổng, DB, JWT, CORS, mail, ảnh
-│       └── test/integration/      # Kiểm thử API bằng Node.js
 ├── database/
 │   ├── setup.sql                  # Dữ liệu khởi tạo thủ công cho MySQL
 │   └── plan-product-sku-migration.sql # Tạo kế hoạch chuyển mã hàng hóa ở DB cũ
@@ -207,14 +208,6 @@ mvn -DskipTests package
 - **Admin:** quản lý tài khoản, xem báo cáo và nhật ký thao tác. Tài khoản đang mang vai trò admin phải đổi vai trò trước khi ngừng hoạt động; tài khoản đang đăng nhập không thể tự ngừng hoạt động.
 
 Backend đặt JWT vào cookie `HttpOnly`, `SameSite=Lax` khi đăng nhập và xóa cookie khi đăng xuất. Frontend gửi cookie cùng các yêu cầu API; các yêu cầu thay đổi dữ liệu dùng header `X-Requested-With` để chống CSRF. Nếu frontend và backend nằm ở hai site khác nhau, đặt `JWT_COOKIE_SAME_SITE=None` và phục vụ API qua HTTPS để cookie có thuộc tính `Secure`. Backend kiểm tra quyền ở `security/SecurityConfig.java`; menu ẩn theo vai trò chỉ là phần giao diện.
-
-## Kiểm thử tích hợp
-
-Các file trong `backend/src/test/integration/` là bài test Node.js gọi API đang chạy: `application-flows.test.mjs` kiểm tra luồng chung, `warehouse-workflow.test.mjs` kiểm tra phiếu kho, `concurrency.test.mjs` kiểm tra đồng thời, `product-sku.test.mjs` kiểm tra mã hàng, `product-image.test.mjs` kiểm tra ảnh; `test-client.mjs` là mã dùng chung. Dùng **database riêng cho test** vì các bài test tạo/sửa dữ liệu. Đặt `WMS_TEST_URL`, `WMS_TEST_ADMIN`, `WMS_TEST_PASSWORD`, sau đó chạy từ thư mục gốc:
-
-```powershell
-node --test --test-concurrency=1 backend/src/test/integration/*.test.mjs
-```
 
 ## File sinh ra và file cục bộ
 

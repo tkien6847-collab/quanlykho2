@@ -1,5 +1,11 @@
 package com.qlykho.security;
 
+/**
+ * Xác thực JWT từ header Bearer hoặc cookie cho mỗi yêu cầu API.
+ * Kiểm tra trạng thái tài khoản, phiên đăng nhập và vai trò trước khi đưa quyền vào SecurityContext.
+ * Với cookie, yêu cầu thay đổi dữ liệu phải có header X-Requested-With.
+ */
+
 import com.qlykho.entity.TaiKhoan;
 import com.qlykho.repository.TaiKhoanRepository;
 import com.qlykho.repository.VaiTroRepository;

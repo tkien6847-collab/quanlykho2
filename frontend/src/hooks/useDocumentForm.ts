@@ -215,6 +215,10 @@ export default function useDocumentForm({
       setFlowError(inbound ? "báo cho quản lý về mặt hàng mới" : `Không tìm thấy hàng hóa có mã ${scanned.code} trong danh mục.`);
       return;
     }
+    if (inbound && !catalog.categories.some((category) => category.maDM === product.maDM)) {
+      setFlowError(`Danh mục "${product.tenDM || `#${product.maDM}`}" đã ngừng hoạt động, không thể nhập hàng.`);
+      return;
+    }
 
     const warnings: string[] = [];
     if (!inbound && scanned.customer) {

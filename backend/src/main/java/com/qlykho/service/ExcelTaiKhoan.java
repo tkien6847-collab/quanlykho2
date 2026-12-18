@@ -1,5 +1,12 @@
 package com.qlykho.service;
 
+/**
+ * Đọc file .xlsx để nhập tài khoản nhân viên và quản lý.
+ * Kiểm tra định dạng file, sheet, tiêu đề và từng ô; từ chối công thức và số điện thoại
+ * ở dạng số để không mất số 0 đầu, rồi chuyển các dòng thành yêu cầu tạo tài khoản.
+ * Việc kiểm tra trùng và lưu tài khoản thuộc TaiKhoanService.
+ */
+
 import com.qlykho.dto.TaoTaiKhoanTheoVaiTroRequest;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;

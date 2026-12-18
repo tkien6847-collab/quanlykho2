@@ -25,6 +25,10 @@ export default function DocumentPage({
   const [priorityPage, setPriorityPage] = useState(1);
   const [initialOutboundLine, setInitialOutboundLine] = useState<DetailLine | null>(null);
   const [creatorName, setCreatorName] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [appliedDateRange, setAppliedDateRange] = useState({ from: "", to: "" });
+  const [dateRangeError, setDateRangeError] = useState("");
   const state = useDocumentPage({ kind, approval, employeeId });
   const {
     inbound,
@@ -60,6 +64,21 @@ export default function DocumentPage({
     priorityPageStart,
     priorityPageStart + priorityPageSize,
   );
+  const filteredDocs = visibleDocs.filter((item) => {
+    const date = inbound ? item.ngayNhap : item.ngayXuat;
+    return Boolean(date) &&
+      (!appliedDateRange.from || date! >= appliedDateRange.from) &&
+      (!appliedDateRange.to || date! <= appliedDateRange.to);
+  });
+
+  const applyDateFilter = () => {
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      setDateRangeError("Ngày bắt đầu không được sau ngày kết thúc.");
+      return;
+    }
+    setDateRangeError("");
+    setAppliedDateRange({ from: dateFrom, to: dateTo });
+  };
 
   useEffect(() => {
     setPriorityPage(1);
@@ -76,7 +95,7 @@ export default function DocumentPage({
 
   return (
     <section className="workspace-page">
-      {(!editing && error || notice) && (
+      {!editing && !detail && (error || notice) && (
         <div
           className={`alert ${error ? "alert-error" : "alert-success"}`}
           role={error ? "alert" : "status"}
@@ -286,6 +305,20 @@ export default function DocumentPage({
             ))}
           </div>
         )}
+        <div className="document-date-filter">
+          <label className="field">
+            Từ ngày
+            <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
+          </label>
+          <label className="field">
+            Đến ngày
+            <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
+          </label>
+          <button type="button" className="button button-primary" onClick={applyDateFilter}>
+            Tìm
+          </button>
+        </div>
+        {dateRangeError && <div className="alert alert-error" role="alert">{dateRangeError}</div>}
         <div className="table-wrap">
           <table>
             <thead>
@@ -300,7 +333,7 @@ export default function DocumentPage({
               </tr>
             </thead>
             <tbody>
-              {visibleDocs.map((d) => (
+              {filteredDocs.map((d) => (
                 <tr key={idOf(d)}>
                   <td>{d.maPhieu || `#${idOf(d)}`}</td>
                   <td>{d.ngayNhap || d.ngayXuat}</td>
@@ -319,7 +352,7 @@ export default function DocumentPage({
                   </td>
                 </tr>
               ))}
-              {!visibleDocs.length && (
+              {!filteredDocs.length && (
                 <tr>
                   <td colSpan={7}>
                     {approval

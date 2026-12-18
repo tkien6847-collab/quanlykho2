@@ -11,15 +11,18 @@ import static com.qlykho.service.QuyTrinhKho.*;
 @Service
 class SoKho {
     private final HangHoaRepository products;
+    private final DanhMucRepository categories;
     private final ViTriKhoRepository slots;
     private final KeLuuTruRepository racks;
     private final TonLoRepository stock;
     private final PhanBoViTriNhapRepository locationAllocations;
     private final DongLayHangRepository picks;
 
-    SoKho(HangHoaRepository products, ViTriKhoRepository slots, KeLuuTruRepository racks, TonLoRepository stock,
+    SoKho(HangHoaRepository products, DanhMucRepository categories, ViTriKhoRepository slots,
+            KeLuuTruRepository racks, TonLoRepository stock,
             PhanBoViTriNhapRepository locationAllocations, DongLayHangRepository picks) {
         this.products = products;
+        this.categories = categories;
         this.slots = slots;
         this.racks = racks;
         this.stock = stock;
@@ -44,6 +47,9 @@ class SoKho {
     void receive(PhieuNhap receipt, List<DongNhapKho> lines) {
         require(!lines.isEmpty(), "Phiếu nhập chưa có hàng.");
         Map<String, HangHoa> items = lockProducts(lines.stream().map(DongNhapKho::getMaHH).toList());
+        Map<Integer, DanhMuc> productCategories = categories.findAllById(items.values().stream()
+                        .map(HangHoa::getMaDM).filter(Objects::nonNull).distinct().toList())
+                .stream().collect(java.util.stream.Collectors.toMap(DanhMuc::getMaDM, category -> category));
         List<ViTriKho> locations = slots.lockAll();
         Map<String, Set<Integer>> allowedCategories = racks.findAll().stream().collect(
                 java.util.stream.Collectors.toMap(rack -> rack.getMaKe().toUpperCase(Locale.ROOT),
@@ -64,6 +70,9 @@ class SoKho {
             HangHoa product = items.get(line.getMaHH());
             require(!"Ngừng hoạt động".equals(product.getTrangThai()),
                     "Hàng hóa " + line.getMaHH() + " đã ngừng hoạt động, không thể nhập kho.");
+            DanhMuc category = productCategories.get(product.getMaDM());
+            require(category != null && DanhMuc.HOAT_DONG.equals(category.getTrangThai()),
+                    "Danh mục của hàng hóa " + line.getMaHH() + " đã ngừng hoạt động, không thể nhập kho.");
             int remaining = line.getSoLuongNhap();
             List<PhanBoViTriNhap> planned = locationAllocations.findByMaDongOrderById(line.getMaDong());
             if (!planned.isEmpty()) {
@@ -197,5 +206,8 @@ class SoKho {
             lot.setConLai(lot.getConLai() - quantity);
             product.setSoLuongTon(product.getSoLuongTon() - quantity);
         }
+        // Hàng đã xuất hết không tiếp tục giữ vị trí chính trên kệ.
+        items.values().stream().filter(product -> product.getSoLuongTon() == 0)
+                .forEach(product -> product.setViTriKe(null));
     }
 }

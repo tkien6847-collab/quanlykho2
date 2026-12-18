@@ -40,9 +40,18 @@ export default function StoragePage({ canManage }: { canManage: boolean }) {
     safeRackPage,
     pagedRacks,
   } = state;
+  function rackCategoryNames(ids: number[] = []) {
+    if (!ids.length) return ["Tất cả danh mục"];
+    const names = categories
+      .filter((category) => ids.includes(category.maDM))
+      .map((category) => category.tenDM);
+    return names.length ? names : ["Không có danh mục đang hoạt động"];
+  }
+
+  const selectedCategoryNames = rackCategoryNames(selectedRackInfo?.danhMucChoPhep);
   return (
     <section className="workspace-page">
-      {(error || notice) && (
+      {!selectedSlotCode && (error || notice) && (
         <div
           className={`alert ${error ? "alert-error" : "alert-success"}`}
           role={error ? "alert" : "status"}
@@ -119,13 +128,7 @@ export default function StoragePage({ canManage }: { canManage: boolean }) {
             <div className="storage-rack-grid">
               {pagedRacks.map((rack) => {
                 const stats = rackStats(rack);
-                const categoryNames = stats.config?.danhMucChoPhep.length
-                  ? stats.config.danhMucChoPhep.map(
-                      (id) =>
-                        categories.find((category) => category.maDM === id)?.tenDM ??
-                        `Danh mục #${id}`,
-                    )
-                  : ["Tất cả danh mục"];
+                const categoryNames = rackCategoryNames(stats.config?.danhMucChoPhep);
                 const statusLabel =
                   stats.status === "empty"
                     ? "Trống"
@@ -244,7 +247,7 @@ export default function StoragePage({ canManage }: { canManage: boolean }) {
                 </h2>
                 <p>
                   {selectedRackInfo?.danhMucChoPhep.length
-                    ? `Danh mục: ${selectedRackInfo.danhMucChoPhep.map((id) => categories.find((category) => category.maDM === id)?.tenDM ?? `#${id}`).join(", ")}`
+                    ? `Danh mục: ${selectedCategoryNames.join(", ")}`
                     : selectedRack
                       ? "Kệ cho phép lưu mọi danh mục."
                       : "Chọn một kệ để xem sơ đồ tầng và tình trạng sức chứa."}
@@ -263,13 +266,7 @@ export default function StoragePage({ canManage }: { canManage: boolean }) {
               <div className="storage-rack-overview">
                 <div className="storage-rack-overview-categories">
                   <strong>Danh mục lưu trữ</strong>
-                  {(selectedRackInfo.danhMucChoPhep.length
-                    ? selectedRackInfo.danhMucChoPhep.map(
-                        (id) =>
-                          categories.find((category) => category.maDM === id)?.tenDM ?? `#${id}`,
-                      )
-                    : ["Tất cả danh mục"]
-                  ).map((name) => (
+                  {selectedCategoryNames.map((name) => (
                     <span key={name}>{name}</span>
                   ))}
                 </div>

@@ -1,5 +1,12 @@
 package com.qlykho.service;
 
+/**
+ * Tạo file mẫu .xlsx và đọc file Excel để nhập hàng hóa.
+ * Kiểm tra kích thước file, số sheet, tiêu đề cột, giới hạn số dòng và dữ liệu ô;
+ * chuyển mỗi dòng hợp lệ thành HangHoa kèm số dòng để service báo lỗi chính xác.
+ * Việc lưu hàng hóa và kiểm tra quy tắc nghiệp vụ thuộc HangHoaService.
+ */
+
 import com.qlykho.entity.HangHoa;
 import java.io.IOException;
 import java.io.ByteArrayOutputStream;

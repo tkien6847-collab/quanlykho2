@@ -17,6 +17,8 @@ export default function DocumentDetailDialog({ state }: { state: DocumentPageSta
     editing,
     setEditing,
     busy,
+    error,
+    notice,
     reason,
     setReason,
     stockProducts,
@@ -60,6 +62,11 @@ export default function DocumentDetailDialog({ state }: { state: DocumentPageSta
                 Đóng
               </button>
             </div>
+            {(error || notice) && (
+              <div className={`alert ${error ? "alert-error" : "alert-success"}`} role={error ? "alert" : "status"}>
+                {error || notice}
+              </div>
+            )}
             <p className="document-creator-line">
               <strong>Người lập phiếu:</strong> {doc.tenNguoiLap || "Chưa có tên"} (NV #{doc.soNguoiLap ?? doc.maNV})
             </p>
